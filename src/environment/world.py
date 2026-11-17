@@ -1,0 +1,198 @@
+import random
+from typing import Dict, List, Tuple, Set, Optional
+from src.environment.models import Direction, Action, Percept, AgentState
+
+
+class WumpusWorld:
+    """
+    Environment managing the objective state of the Wumpus World.
+    Supports multiple agents natively from the start.
+    Coordinate system: (x, y) where (0, 0) is bottom-left.
+    """
+
+    def __init__(
+        self,
+        width: int = 4,
+        height: int = 4,
+        pit_prob: float = 0.2,
+        num_wumpuses: int = 1,
+        num_gold: int = 1,
+        seed: Optional[int] = None,
+    ):
+        self.width = width
+        self.height = height
+        self.rng = random.Random(seed)
+
+        self.pits: Set[Tuple[int, int]] = set()
+        self.wumpuses: Set[Tuple[int, int]] = set()
+        self.gold: Set[Tuple[int, int]] = set()
+        self.agents: Dict[str, AgentState] = {}
+
+        self.step_count = 0
+        self.max_steps = width * height * 10
+        self._scream_this_step = False
+
+        self._generate_world(pit_prob, num_wumpuses, num_gold)
+
+    def _generate_world(
+        self, pit_prob: float, num_wumpuses: int, num_gold: int
+    ) -> None:
+        all_cells = [
+            (x, y)
+            for x in range(self.width)
+            for y in range(self.height)
+            if (x, y) != (0, 0)
+        ]
+
+        # Place pits
+        for cell in all_cells:
+            if self.rng.random() < pit_prob:
+                self.pits.add(cell)
+
+        # Place wumpuses on non-pit cells
+        available_for_wumpus = [c for c in all_cells if c not in self.pits]
+        for cell in self.rng.sample(
+            available_for_wumpus, min(num_wumpuses, len(available_for_wumpus))
+        ):
+            self.wumpuses.add(cell)
+
+        # Place gold on non-pit cells and non-wumpus cells
+        available_for_gold = [
+            c for c in all_cells if c not in self.pits and c not in self.wumpuses
+        ]
+        for cell in self.rng.sample(
+            available_for_gold, min(num_gold, len(available_for_gold))
+        ):
+            self.gold.add(cell)
+
+    def register_agent(
+        self, agent_id: str, start_pos: Tuple[int, int] = (0, 0)
+    ) -> None:
+        self.agents[agent_id] = AgentState(agent_id=agent_id, position=start_pos)
+
+    def get_neighbors(self, pos: Tuple[int, int]) -> List[Tuple[int, int]]:
+        x, y = pos
+        candidates = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        return [
+            (nx, ny)
+            for nx, ny in candidates
+            if 0 <= nx < self.width and 0 <= ny < self.height
+        ]
+
+    def get_percept(self, agent_id: str, bump: bool = False) -> Percept:
+        state = self.agents[agent_id]
+        if not state.alive or state.escaped:
+            return Percept()
+
+        neighbors = self.get_neighbors(state.position)
+        stench = any(n in self.wumpuses for n in neighbors) or (
+            state.position in self.wumpuses
+        )
+        breeze = any(n in self.pits for n in neighbors)
+        glitter = state.position in self.gold
+
+        return Percept(
+            stench=stench,
+            breeze=breeze,
+            glitter=glitter,
+            bump=bump,
+            scream=self._scream_this_step,
+        )
+
+    def step(self, actions: Dict[str, Action]) -> Dict[str, Percept]:
+        """Executes one synchronous step for all active agents."""
+        self.step_count += 1
+        self._scream_this_step = False
+        bumps: Dict[str, bool] = {aid: False for aid in self.agents}
+
+        for agent_id, action in actions.items():
+            state = self.agents.get(agent_id)
+            if not state or not state.alive or state.escaped:
+                continue
+
+            if action == Action.NO_OP:
+                continue
+
+            # Standard action cost
+            state.score -= 1
+
+            if action == Action.TURN_LEFT:
+                state.direction = state.direction.turn_left()
+
+            elif action == Action.TURN_RIGHT:
+                state.direction = state.direction.turn_right()
+
+            elif action == Action.MOVE_FORWARD:
+                dx, dy = state.direction.value
+                nx, ny = state.position[0] + dx, state.position[1] + dy
+                if 0 <= nx < self.width and 0 <= ny < self.height:
+                    state.position = (nx, ny)
+                    if state.position in self.pits or state.position in self.wumpuses:
+                        state.alive = False
+                        state.score -= 1000
+                else:
+                    bumps[agent_id] = True
+
+            elif action == Action.GRAB:
+                if state.position in self.gold:
+                    self.gold.remove(state.position)
+                    state.has_gold = True
+
+            elif action == Action.SHOOT:
+                if state.has_arrow:
+                    state.has_arrow = False
+                    state.score -= 10
+                    self._resolve_arrow(state.position, state.direction)
+
+            elif action == Action.CLIMB:
+                if state.position == (0, 0):
+                    state.escaped = True
+                    if state.has_gold:
+                        state.score += 1000
+
+        return {
+            agent_id: self.get_percept(agent_id, bump=bumps[agent_id])
+            for agent_id in self.agents
+        }
+
+    def _resolve_arrow(self, start_pos: Tuple[int, int], direction: Direction) -> None:
+        dx, dy = direction.value
+        cx, cy = start_pos[0] + dx, start_pos[1] + dy
+        while 0 <= cx < self.width and 0 <= cy < self.height:
+            if (cx, cy) in self.wumpuses:
+                self.wumpuses.remove((cx, cy))
+                self._scream_this_step = True
+                break
+            cx += dx
+            cy += dy
+
+    def is_done(self) -> bool:
+        if self.step_count >= self.max_steps:
+            return True
+        return all(not a.alive or a.escaped for a in self.agents.values())
+
+    def render_ascii(self) -> str:
+        lines = []
+        for y in range(self.height - 1, -1, -1):
+            row = []
+            for x in range(self.width):
+                cell_items = []
+                for a in self.agents.values():
+                    if a.alive and not a.escaped and a.position == (x, y):
+                        dir_char = {
+                            Direction.NORTH: "^",
+                            Direction.EAST: ">",
+                            Direction.SOUTH: "v",
+                            Direction.WEST: "<",
+                        }[a.direction]
+                        cell_items.append(f"A{dir_char}")
+                if (x, y) in self.wumpuses:
+                    cell_items.append("W")
+                if (x, y) in self.pits:
+                    cell_items.append("P")
+                if (x, y) in self.gold:
+                    cell_items.append("G")
+                content = "".join(cell_items) if cell_items else "."
+                row.append(f"{content:^5}")
+            lines.append("|" + "|".join(row) + "|")
+        return "\n".join(lines)

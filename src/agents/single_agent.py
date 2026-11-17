@@ -1,0 +1,214 @@
+from collections import deque
+from typing import Set, Tuple, List, Optional, Dict
+from src.agents.base_agent import BaseAgent
+from src.environment.models import Action, Percept, Direction
+
+
+class LogicalSingleAgent(BaseAgent):
+    """
+    Baseline single agent using propositional belief-state inference
+    and BFS pathfinding over verified safe cells.
+    """
+
+    def __init__(self, agent_id: str, world_width: int, world_height: int):
+        super().__init__(agent_id, world_width, world_height)
+        self.pos: Tuple[int, int] = (0, 0)
+        self.direction: Direction = Direction.EAST
+        self.has_gold: bool = False
+        self.has_arrow: bool = True
+        self.wumpus_alive: bool = True
+
+        self.visited: Set[Tuple[int, int]] = {(0, 0)}
+        self.safe: Set[Tuple[int, int]] = {(0, 0)}
+        self.possible_pits: Set[Tuple[int, int]] = set()
+        self.possible_wumpus: Set[Tuple[int, int]] = set()
+        self.no_pit: Set[Tuple[int, int]] = {(0, 0)}
+        self.no_wumpus: Set[Tuple[int, int]] = {(0, 0)}
+
+        self.last_percept: Percept = Percept()
+        self.last_action: Optional[Action] = None
+        self.action_queue: deque[Action] = deque()
+
+    def _get_neighbors(self, pos: Tuple[int, int]) -> List[Tuple[int, int]]:
+        x, y = pos
+        return [
+            (nx, ny)
+            for nx, ny in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            if 0 <= nx < self.world_width and 0 <= ny < self.world_height
+        ]
+
+    def _update_internal_state_from_last_action(self, percept: Percept) -> None:
+        if self.last_action == Action.TURN_LEFT:
+            self.direction = self.direction.turn_left()
+        elif self.last_action == Action.TURN_RIGHT:
+            self.direction = self.direction.turn_right()
+        elif self.last_action == Action.MOVE_FORWARD and not percept.bump:
+            dx, dy = self.direction.value
+            self.pos = (self.pos[0] + dx, self.pos[1] + dy)
+        elif self.last_action == Action.GRAB and self.last_percept.glitter:
+            self.has_gold = True
+        elif self.last_action == Action.SHOOT:
+            self.has_arrow = False
+
+    def perceive(self, percept: Percept) -> None:
+        self._update_internal_state_from_last_action(percept)
+        self.last_percept = percept
+
+        if percept.scream:
+            self.wumpus_alive = False
+            self.possible_wumpus.clear()
+
+        self.visited.add(self.pos)
+        self.safe.add(self.pos)
+        self.no_pit.add(self.pos)
+        self.no_wumpus.add(self.pos)
+
+        neighbors = self._get_neighbors(self.pos)
+
+        # Breeze inference
+        if not percept.breeze:
+            for n in neighbors:
+                self.no_pit.add(n)
+                self.possible_pits.discard(n)
+        else:
+            for n in neighbors:
+                if n not in self.no_pit:
+                    self.possible_pits.add(n)
+
+        # Stench inference
+        if not percept.stench or not self.wumpus_alive:
+            for n in neighbors:
+                self.no_wumpus.add(n)
+                self.possible_wumpus.discard(n)
+        else:
+            candidates = {n for n in neighbors if n not in self.no_wumpus}
+            if not self.possible_wumpus:
+                self.possible_wumpus = candidates
+            else:
+                # Single wumpus intersection refinement
+                intersection = self.possible_wumpus.intersection(candidates)
+                if intersection:
+                    self.possible_wumpus = intersection
+
+        # Update confirmed safe cells
+        for cell in list(self.no_pit):
+            if cell in self.no_wumpus or not self.wumpus_alive:
+                self.safe.add(cell)
+
+    def _find_path(
+        self, start: Tuple[int, int], goals: Set[Tuple[int, int]]
+    ) -> Optional[List[Tuple[int, int]]]:
+        if start in goals:
+            return [start]
+        queue = deque([[start]])
+        seen = {start}
+        while queue:
+            path = queue.popleft()
+            curr = path[-1]
+            for n in self._get_neighbors(curr):
+                if n in seen or n not in self.safe:
+                    continue
+                new_path = path + [n]
+                if n in goals:
+                    return new_path
+                seen.add(n)
+                queue.append(new_path)
+        return None
+
+    def _path_to_actions(self, path: List[Tuple[int, int]]) -> List[Action]:
+        actions: List[Action] = []
+        curr_pos = self.pos
+        curr_dir = self.direction
+
+        for next_pos in path[1:]:
+            dx = next_pos[0] - curr_pos[0]
+            dy = next_pos[1] - curr_pos[1]
+            target_dir = Direction((dx, dy))
+
+            while curr_dir != target_dir:
+                if curr_dir.turn_left() == target_dir:
+                    actions.append(Action.TURN_LEFT)
+                    curr_dir = curr_dir.turn_left()
+                else:
+                    actions.append(Action.TURN_RIGHT)
+                    curr_dir = curr_dir.turn_right()
+
+            actions.append(Action.MOVE_FORWARD)
+            curr_pos = next_pos
+
+        return actions
+
+    def choose_action(self) -> Action:
+        # 1. Grab gold immediately if perceived
+        if self.last_percept.glitter and not self.has_gold:
+            self.action_queue.clear()
+            self.last_action = Action.GRAB
+            return Action.GRAB
+
+        # 2. If holding gold, return to (0, 0) and climb out
+        if self.has_gold:
+            if self.pos == (0, 0):
+                self.last_action = Action.CLIMB
+                return Action.CLIMB
+            if not self.action_queue:
+                path = self._find_path(self.pos, {(0, 0)})
+                if path:
+                    self.action_queue.extend(self._path_to_actions(path))
+
+        # 3. Execute planned moves
+        if self.action_queue:
+            action = self.action_queue.popleft()
+            self.last_action = action
+            return action
+
+        # 4. Explore unvisited safe cells
+        unvisited_safe = self.safe - self.visited
+        if unvisited_safe:
+            path = self._find_path(self.pos, unvisited_safe)
+            if path:
+                self.action_queue.extend(self._path_to_actions(path))
+                action = self.action_queue.popleft()
+                self.last_action = action
+                return action
+
+        # 5. If stuck and wumpus location is narrowed down, shoot if facing it
+        if self.has_arrow and self.wumpus_alive and len(self.possible_wumpus) == 1:
+            target = next(iter(self.possible_wumpus))
+            if target[0] == self.pos[0] or target[1] == self.pos[1]:
+                dx = (
+                    0
+                    if target[0] == self.pos[0]
+                    else (1 if target[0] > self.pos[0] else -1)
+                )
+                dy = (
+                    0
+                    if target[1] == self.pos[1]
+                    else (1 if target[1] > self.pos[1] else -1)
+                )
+                target_dir = Direction((dx, dy))
+                if self.direction == target_dir:
+                    self.last_action = Action.SHOOT
+                    return Action.SHOOT
+                else:
+                    action = (
+                        Action.TURN_LEFT
+                        if self.direction.turn_left() == target_dir
+                        else Action.TURN_RIGHT
+                    )
+                    self.last_action = action
+                    return action
+
+        # 6. No safe moves left: retreat to (0, 0) and climb out safely
+        if self.pos == (0, 0):
+            self.last_action = Action.CLIMB
+            return Action.CLIMB
+
+        path_home = self._find_path(self.pos, {(0, 0)})
+        if path_home:
+            self.action_queue.extend(self._path_to_actions(path_home))
+            action = self.action_queue.popleft()
+            self.last_action = action
+            return action
+
+        self.last_action = Action.NO_OP
+        return Action.NO_OP
