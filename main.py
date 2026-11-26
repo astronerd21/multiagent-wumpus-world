@@ -1,4 +1,5 @@
 import argparse
+import random
 import tkinter as tk
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
@@ -19,10 +20,7 @@ class WumpusWorldApp:
         self.root.geometry("800x400")
         self.seed = seed
 
-        # Placeholder label for the GUI
-        self.label = tk.Label(
-            root, text="Multiagent Wumpus World - Initial Setup", font=("Arial", 14)
-        )
+        self.label = tk.Label(root, text="Multiagent Wumpus World", font=("Arial", 14))
         self.label.pack(pady=10)
 
         # World and agent setup
@@ -138,16 +136,17 @@ if __name__ == "__main__":
         help="Run single episode in terminal instead of GUI",
     )
     parser.add_argument(
-        "--seed", type=int, default=42, help="Random seed for single run"
+        "--seed", type=int, default=None, help="Random seed for single run"
     )
     args = parser.parse_args()
+    seed = args.seed if args.seed is not None else random.randint(0, 999_999)
 
     if args.benchmark > 0:
         run_benchmark(args.benchmark)
     elif args.cli:
-        res = run_episode(seed=args.seed, verbose=True)
+        res = run_episode(seed=seed, verbose=True)
         print("Result:", res)
     else:
         root = tk.Tk()
-        app = WumpusWorldApp(root, seed=args.seed)
+        app = WumpusWorldApp(root, seed=seed)
         root.mainloop()
