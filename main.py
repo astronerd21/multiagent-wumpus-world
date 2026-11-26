@@ -3,12 +3,20 @@ import tkinter as tk
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
 
+DEFAULT_WORLD_CONFIG = {
+    "width": 10,
+    "height": 10,
+    "pit_prob": 0.1,
+    "num_wumpuses": 3,
+    "num_gold": 2,
+}
+
 
 class WumpusWorldApp:
     def __init__(self, root: tk.Tk, seed: int = 42):
         self.root = root
         self.root.title("Multiagent Wumpus World")
-        self.root.geometry("600x400")
+        self.root.geometry("800x400")
         self.seed = seed
 
         # Placeholder label for the GUI
@@ -18,9 +26,8 @@ class WumpusWorldApp:
         self.label.pack(pady=10)
 
         # World and agent setup
-        self.world = WumpusWorld(
-            width=4, height=4, pit_prob=0.2, num_wumpuses=1, num_gold=1, seed=self.seed
-        )
+        self.world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=self.seed)
+
         self.agent = LogicalSingleAgent(
             agent_id="agent_1",
             world_width=self.world.width,
@@ -69,9 +76,8 @@ class WumpusWorldApp:
 
 
 def run_episode(seed: int = 42, verbose: bool = True) -> dict:
-    world = WumpusWorld(
-        width=4, height=4, pit_prob=0.2, num_wumpuses=1, num_gold=1, seed=seed
-    )
+    world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
+
     agent = LogicalSingleAgent(
         agent_id="agent_1", world_width=world.width, world_height=world.height
     )
