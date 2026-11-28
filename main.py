@@ -1,6 +1,5 @@
 import argparse
 import random
-import customtkinter as ctk
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
 
@@ -11,70 +10,6 @@ DEFAULT_WORLD_CONFIG = {
     "num_wumpuses": 3,
     "num_gold": 2,
 }
-
-ctk.set_appearance_mode("light")  # "light", "dark" or "system"
-
-
-class WumpusWorldApp:
-    def __init__(self, root: ctk.CTk, seed: int = 42):
-        self.root = root
-        self.root.title("Multiagent Wumpus World")
-        self.root.geometry("800x400")
-        self.seed = seed
-
-        self.label = ctk.CTkLabel(
-            root, text="Multiagent Wumpus World", font=("Arial", 14)
-        )
-        self.label.pack(pady=10)
-
-        # World and agent setup
-        self.world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=self.seed)
-
-        self.agent = LogicalSingleAgent(
-            agent_id="agent_1",
-            world_width=self.world.width,
-            world_height=self.world.height,
-        )
-        self.world.register_agent(self.agent.agent_id, start_pos=(0, 0))
-        self.percept = self.world.get_percept(self.agent.agent_id)
-
-        self.board_label = ctk.CTkLabel(
-            root, text=self.world.render_ascii(), font=("Courier", 12), justify="left"
-        )
-        self.board_label.pack(pady=10)
-
-        self.status_label = ctk.CTkLabel(
-            root, text=f"Seed: {self.seed} | Step: 0 | Score: 0", font=("Arial", 10)
-        )
-        self.status_label.pack(pady=5)
-
-        self.step_button = ctk.CTkButton(
-            root, text="Next Step", command=self.step_simulation
-        )
-        self.step_button.pack(pady=10)
-
-    def step_simulation(self) -> None:
-        if self.world.is_done():
-            return
-
-        self.agent.perceive(self.percept)
-        action = self.agent.choose_action()
-        percepts = self.world.step({self.agent.agent_id: action})
-        self.percept = percepts[self.agent.agent_id]
-        state = self.world.agents[self.agent.agent_id]
-
-        self.board_label.configure(text=self.world.render_ascii())
-        status = (
-            f"Seed: {self.seed} | "
-            f"Step: {self.world.step_count} | "
-            f"Action: {action.name} | "
-            f"Score: {state.score}"
-        )
-        if self.world.is_done():
-            status += " (Finished)"
-            self.step_button.configure(state="disabled")
-
-        self.status_label.configure(text=status)
 
 
 def run_episode(seed: int = 42, verbose: bool = True) -> dict:
@@ -129,6 +64,51 @@ def run_benchmark(episodes: int = 500) -> None:
     print(f"  Average Steps:         {avg_steps:.2f}")
 
 
+def start_gui(seed: int) -> None:
+    import customtkinter as ctk
+    from src.gui.app import WumpusWorldApp
+
+    world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
+    agent = LogicalSingleAgent(
+        agent_id="agent_1",
+        world_width=world.width,
+        world_height=world.height,
+    )
+    world.register_agent(agent.agent_id, start_pos=(0, 0))
+    percept = world.get_percept(agent.agent_id)
+
+    def step_simulation():
+        nonlocal percept
+        if world.is_done():
+            return None
+
+        agent.perceive(percept)
+        action = agent.choose_action()
+        percepts = world.step({agent.agent_id: action})
+        percept = percepts[agent.agent_id]
+        state = world.agents[agent.agent_id]
+
+        status = (
+            f"Seed: {seed} | "
+            f"Step: {world.step_count} | "
+            f"Action: {action.name} | "
+            f"Score: {state.score}"
+        )
+        if world.is_done():
+            status += " (Finished)"
+
+        return world.render_ascii(), status, world.is_done()
+
+    root = ctk.CTk()
+    WumpusWorldApp(
+        root,
+        initial_board=world.render_ascii(),
+        initial_status=f"Seed: {seed} | Step: 0 | Score: 0",
+        on_step=step_simulation,
+    )
+    root.mainloop()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Wumpus World Single-Agent Baseline")
     parser.add_argument(
@@ -151,6 +131,4 @@ if __name__ == "__main__":
         res = run_episode(seed=seed, verbose=True)
         print("Result:", res)
     else:
-        root = ctk.CTk()
-        app = WumpusWorldApp(root, seed=seed)
-        root.mainloop()
+        start_gui(seed=seed)
