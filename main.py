@@ -1,6 +1,6 @@
 import argparse
 import random
-import tkinter as tk
+import customtkinter as ctk
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
 
@@ -12,15 +12,19 @@ DEFAULT_WORLD_CONFIG = {
     "num_gold": 2,
 }
 
+ctk.set_appearance_mode("light")  # "light", "dark" or "system"
+
 
 class WumpusWorldApp:
-    def __init__(self, root: tk.Tk, seed: int = 42):
+    def __init__(self, root: ctk.CTk, seed: int = 42):
         self.root = root
         self.root.title("Multiagent Wumpus World")
         self.root.geometry("800x400")
         self.seed = seed
 
-        self.label = tk.Label(root, text="Multiagent Wumpus World", font=("Arial", 14))
+        self.label = ctk.CTkLabel(
+            root, text="Multiagent Wumpus World", font=("Arial", 14)
+        )
         self.label.pack(pady=10)
 
         # World and agent setup
@@ -34,17 +38,17 @@ class WumpusWorldApp:
         self.world.register_agent(self.agent.agent_id, start_pos=(0, 0))
         self.percept = self.world.get_percept(self.agent.agent_id)
 
-        self.board_label = tk.Label(
+        self.board_label = ctk.CTkLabel(
             root, text=self.world.render_ascii(), font=("Courier", 12), justify="left"
         )
         self.board_label.pack(pady=10)
 
-        self.status_label = tk.Label(
+        self.status_label = ctk.CTkLabel(
             root, text=f"Seed: {self.seed} | Step: 0 | Score: 0", font=("Arial", 10)
         )
         self.status_label.pack(pady=5)
 
-        self.step_button = tk.Button(
+        self.step_button = ctk.CTkButton(
             root, text="Next Step", command=self.step_simulation
         )
         self.step_button.pack(pady=10)
@@ -59,7 +63,7 @@ class WumpusWorldApp:
         self.percept = percepts[self.agent.agent_id]
         state = self.world.agents[self.agent.agent_id]
 
-        self.board_label.config(text=self.world.render_ascii())
+        self.board_label.configure(text=self.world.render_ascii())
         status = (
             f"Seed: {self.seed} | "
             f"Step: {self.world.step_count} | "
@@ -68,9 +72,9 @@ class WumpusWorldApp:
         )
         if self.world.is_done():
             status += " (Finished)"
-            self.step_button.config(state=tk.DISABLED)
+            self.step_button.configure(state="disabled")
 
-        self.status_label.config(text=status)
+        self.status_label.configure(text=status)
 
 
 def run_episode(seed: int = 42, verbose: bool = True) -> dict:
@@ -147,6 +151,6 @@ if __name__ == "__main__":
         res = run_episode(seed=seed, verbose=True)
         print("Result:", res)
     else:
-        root = tk.Tk()
+        root = ctk.CTk()
         app = WumpusWorldApp(root, seed=seed)
         root.mainloop()
