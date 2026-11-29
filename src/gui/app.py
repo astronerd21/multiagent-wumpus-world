@@ -1,6 +1,6 @@
 import customtkinter as ctk
 
-ctk.set_appearance_mode("light")  # "light", "dark" or "system"
+ctk.set_appearance_mode("system")  # "light", "dark" or "system"
 
 CANVAS_BASE_SIZE = 460
 AUTO_STEP_DELAY_MS = 300
@@ -19,29 +19,114 @@ COLORS = {
 
 
 class WumpusWorldApp:
-    def __init__(
-        self, root: ctk.CTk, initial_state: dict, initial_status: str, on_step, on_reset
-    ):
+    def __init__(self, root: ctk.CTk, on_start_mode, on_step, on_reset, on_benchmark):
         self.root = root
         self.root.title("Multiagent Wumpus World")
         self.root.resizable(False, False)
 
+        self.on_start_mode = on_start_mode
         self.on_step = on_step
         self.on_reset = on_reset
+        self.on_benchmark = on_benchmark
+
         self.auto_running = False
-        self.current_state = initial_state
+        self.current_state: dict | None = None
         self.fog_of_war = ctk.BooleanVar(value=True)
-
-        self.label = ctk.CTkLabel(
-            root, text="Multiagent Wumpus World", font=("Arial", 14, "bold")
-        )
-        self.label.pack(pady=(12, 8))
-
-        self.center_frame = ctk.CTkFrame(root, fg_color="transparent")
-        self.center_frame.pack(padx=20, pady=5)
 
         scale = ctk.ScalingTracker.get_widget_scaling(root)
         self.canvas_px = int(CANVAS_BASE_SIZE * scale)
+
+        self.menu_frame = ctk.CTkFrame(
+            root, width=720, height=540, fg_color="transparent"
+        )
+        self.menu_frame.pack_propagate(False)
+
+        self.sim_frame = ctk.CTkFrame(root, fg_color="transparent")
+
+        self.benchmark_frame = ctk.CTkFrame(
+            root, width=720, height=540, fg_color="transparent"
+        )
+        self.benchmark_frame.pack_propagate(False)
+
+        self._build_menu()
+        self._build_simulation()
+        self._build_benchmark()
+
+        self._show_frame(self.menu_frame)
+
+    def _show_frame(self, target_frame: ctk.CTkFrame) -> None:
+        self.auto_running = False
+        for frame in (self.menu_frame, self.sim_frame, self.benchmark_frame):
+            frame.pack_forget()
+        target_frame.pack(fill="both", expand=True)
+
+    def _build_menu(self) -> None:
+        container = ctk.CTkFrame(self.menu_frame, fg_color="transparent")
+        container.place(relx=0.5, rely=0.5, anchor="center")
+
+        ctk.CTkLabel(
+            container,
+            text="Multiagent Wumpus World",
+            font=("Arial", 24, "bold"),
+        ).pack(pady=(0, 8))
+
+        ctk.CTkLabel(
+            container,
+            text="Select a mode to start",
+            font=("Arial", 13),
+            text_color="#5C6370",
+        ).pack(pady=(0, 28))
+
+        ctk.CTkButton(
+            container,
+            text="Single Agent",
+            width=240,
+            height=42,
+            font=("Arial", 14, "bold"),
+            command=lambda: self._launch_simulation("single"),
+        ).pack(pady=8)
+
+        ctk.CTkButton(
+            container,
+            text="Multi Agent (Coming Soon)",
+            width=240,
+            height=42,
+            font=("Arial", 14),
+            state="disabled",
+        ).pack(pady=8)
+
+        ctk.CTkButton(
+            container,
+            text="Benchmark",
+            width=240,
+            height=42,
+            font=("Arial", 14),
+            fg_color="#2B7A78",
+            hover_color="#205C5A",
+            command=lambda: self._show_frame(self.benchmark_frame),
+        ).pack(pady=8)
+
+    def _build_simulation(self) -> None:
+        top_bar = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
+        top_bar.pack(fill="x", padx=20, pady=(12, 4))
+
+        ctk.CTkButton(
+            top_bar,
+            text="← Main Menu",
+            width=110,
+            height=28,
+            fg_color="#5C6370",
+            hover_color="#434952",
+            command=lambda: self._show_frame(self.menu_frame),
+        ).pack(side="left")
+
+        self.sim_title = ctk.CTkLabel(
+            top_bar, text="Single Agent Mode", font=("Arial", 14, "bold")
+        )
+        self.sim_title.pack(side="left", padx=140)
+
+        self.center_frame = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
+        self.center_frame.pack(padx=20, pady=5)
 
         self.canvas = ctk.CTkCanvas(
             self.center_frame,
@@ -55,10 +140,10 @@ class WumpusWorldApp:
 
         self._build_legend(self.center_frame)
 
-        self.status_label = ctk.CTkLabel(root, text=initial_status, font=("Arial", 10))
+        self.status_label = ctk.CTkLabel(self.sim_frame, text="", font=("Arial", 10))
         self.status_label.pack(pady=(8, 4))
 
-        self.button_frame = ctk.CTkFrame(root, fg_color="transparent")
+        self.button_frame = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
         self.button_frame.pack(pady=(4, 12))
 
         self.step_button = ctk.CTkButton(
@@ -83,8 +168,6 @@ class WumpusWorldApp:
             command=self._handle_reset,
         )
         self.reset_button.pack(side="left", padx=6)
-
-        self._draw_board(self.current_state)
 
     def _build_legend(self, parent: ctk.CTkFrame) -> None:
         legend_items = [
@@ -132,8 +215,21 @@ class WumpusWorldApp:
         )
         self.fog_switch.pack(anchor="w", pady=(16, 0))
 
-    def _on_fog_toggle(self) -> None:
+    def _launch_simulation(self, mode: str) -> None:
+        board_state, status_text = self.on_start_mode(mode)
+        self.current_state = board_state
+        self.sim_title.configure(
+            text="Single Agent Mode" if mode == "single" else "Multi Agent Mode"
+        )
+        self.status_label.configure(text=status_text)
+        self.step_button.configure(state="normal")
+        self.auto_button.configure(state="normal", text="Auto Run")
         self._draw_board(self.current_state)
+        self._show_frame(self.sim_frame)
+
+    def _on_fog_toggle(self) -> None:
+        if self.current_state is not None:
+            self._draw_board(self.current_state)
 
     def _draw_board(self, state: dict) -> None:
         self.canvas.delete("all")
@@ -227,3 +323,79 @@ class WumpusWorldApp:
             self._handle_step()
             if self.auto_running:
                 self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
+
+    def _build_benchmark(self) -> None:
+        top_bar = ctk.CTkFrame(self.benchmark_frame, fg_color="transparent")
+        top_bar.pack(fill="x", padx=20, pady=(12, 4))
+
+        ctk.CTkButton(
+            top_bar,
+            text="← Main Menu",
+            width=110,
+            height=28,
+            fg_color="#5C6370",
+            hover_color="#434952",
+            command=lambda: self._show_frame(self.menu_frame),
+        ).pack(side="left")
+
+        container = ctk.CTkFrame(self.benchmark_frame, fg_color="transparent")
+        container.place(relx=0.5, rely=0.5, anchor="center")
+
+        ctk.CTkLabel(
+            container,
+            text="Simulation Benchmark",
+            font=("Arial", 20, "bold"),
+        ).pack(pady=(0, 16))
+
+        controls = ctk.CTkFrame(container, fg_color="transparent")
+        controls.pack(pady=8)
+
+        self.bench_mode_var = ctk.StringVar(value="Single Agent")
+        ctk.CTkOptionMenu(
+            controls,
+            values=["Single Agent", "Multi Agent"],
+            variable=self.bench_mode_var,
+            width=150,
+        ).pack(side="left", padx=8)
+
+        self.bench_episodes_var = ctk.StringVar(value="500")
+        ctk.CTkOptionMenu(
+            controls,
+            values=["100", "250", "500", "1000"],
+            variable=self.bench_episodes_var,
+            width=110,
+        ).pack(side="left", padx=8)
+
+        self.run_bench_button = ctk.CTkButton(
+            controls,
+            text="Run Benchmark",
+            fg_color="#2B7A78",
+            hover_color="#205C5A",
+            width=140,
+            command=self._start_benchmark,
+        )
+        self.run_bench_button.pack(side="left", padx=8)
+
+        self.benchmark_result_label = ctk.CTkLabel(
+            container,
+            text="Select mode and episode count, then click 'Run Benchmark'.",
+            font=("Consolas", 13),
+            justify="left",
+        )
+        self.benchmark_result_label.pack(pady=(20, 0))
+
+    def _start_benchmark(self) -> None:
+        mode_label = self.bench_mode_var.get()
+        mode = "single" if mode_label == "Single Agent" else "multi"
+        episodes = int(self.bench_episodes_var.get())
+
+        self.run_bench_button.configure(state="disabled")
+        self.benchmark_result_label.configure(
+            text=f"Running {episodes} episodes ({mode_label})..."
+        )
+        self.root.after(50, lambda: self._execute_benchmark(episodes, mode))
+
+    def _execute_benchmark(self, episodes: int, mode: str) -> None:
+        report_text = self.on_benchmark(episodes, mode)
+        self.benchmark_result_label.configure(text=report_text)
+        self.run_bench_button.configure(state="normal")

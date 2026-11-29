@@ -55,21 +55,28 @@ def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     }
 
 
-def run_benchmark(episodes: int = 500) -> None:
+def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
+    if mode == "multi":
+        return "Multi Agent benchmark is not implemented yet."
+
     results = [run_episode(seed=i, verbose=False) for i in range(episodes)]
     wins = sum(1 for r in results if r["has_gold"] and r["escaped"])
     deaths = sum(1 for r in results if not r["alive"])
     avg_score = sum(r["score"] for r in results) / episodes
     avg_steps = sum(r["steps"] for r in results) / episodes
 
-    print(f"Benchmark over {episodes} episodes:")
-    print(f"  Wins (Gold + Escaped): {wins} ({wins / episodes:.1%})")
-    print(f"  Deaths:                {deaths} ({deaths / episodes:.1%})")
-    print(
-        f"  Safe Retreats:         {episodes - wins - deaths} ({(episodes - wins - deaths) / episodes:.1%})"
+    return (
+        f"Benchmark ({mode.title()} Agent) over {episodes} episodes:\n"
+        f"  Wins (Gold + Escaped): {wins} ({wins / episodes:.1%})\n"
+        f"  Deaths:                {deaths} ({deaths / episodes:.1%})\n"
+        f"  Safe Retreats:         {episodes - wins - deaths} ({(episodes - wins - deaths) / episodes:.1%})\n"
+        f"  Average Score:         {avg_score:.2f}\n"
+        f"  Average Steps:         {avg_steps:.2f}"
     )
-    print(f"  Average Score:         {avg_score:.2f}")
-    print(f"  Average Steps:         {avg_steps:.2f}")
+
+
+def run_benchmark(episodes: int = 500) -> None:
+    print(format_benchmark(episodes))
 
 
 def start_gui(seed: int) -> None:
@@ -77,6 +84,7 @@ def start_gui(seed: int) -> None:
     from src.gui.app import WumpusWorldApp
 
     current_seed = seed
+    current_mode = "single"
 
     def create_simulation(sim_seed: int, mode: str = "single"):
         new_world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=sim_seed)
@@ -90,7 +98,7 @@ def start_gui(seed: int) -> None:
         new_visited = {state.position for state in new_world.agents.values()}
         return new_world, new_agent, new_percept, new_visited
 
-    world, agent, percept, visited = create_simulation(current_seed)
+    world, agent, percept, visited = create_simulation(current_seed, current_mode)
 
     def get_board_state() -> dict:
         for agent_state in world.agents.values():
@@ -119,6 +127,12 @@ def start_gui(seed: int) -> None:
             "agents": active_agents,
         }
 
+    def start_mode(mode: str):
+        nonlocal current_mode, world, agent, percept, visited
+        current_mode = mode
+        world, agent, percept, visited = create_simulation(current_seed, current_mode)
+        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
+
     def step_simulation():
         nonlocal percept
         if world.is_done():
@@ -133,7 +147,6 @@ def start_gui(seed: int) -> None:
         status = (
             f"Seed: {current_seed} | "
             f"Step: {world.step_count} | "
-            f"Action: {action.name} | "
             f"Score: {state.score}"
         )
         if world.is_done():
@@ -144,16 +157,16 @@ def start_gui(seed: int) -> None:
     def reset_simulation():
         nonlocal current_seed, world, agent, percept, visited
         current_seed = random.randint(0, 999_999)
-        world, agent, percept, visited = create_simulation(current_seed)
+        world, agent, percept, visited = create_simulation(current_seed, current_mode)
         return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
 
     root = ctk.CTk()
     WumpusWorldApp(
         root,
-        initial_state=get_board_state(),
-        initial_status=f"Seed: {current_seed} | Step: 0 | Score: 0",
+        on_start_mode=start_mode,
         on_step=step_simulation,
         on_reset=reset_simulation,
+        on_benchmark=format_benchmark,
     )
     root.mainloop()
 
