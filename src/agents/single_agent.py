@@ -16,12 +16,13 @@ class LogicalSingleAgent(BaseAgent):
         self.direction: Direction = Direction.EAST
         self.has_gold: bool = False
         self.has_arrow: bool = True
-        self.wumpus_alive: bool = True
 
         self.visited: Set[Tuple[int, int]] = {(0, 0)}
         self.safe: Set[Tuple[int, int]] = {(0, 0)}
         self.possible_pits: Set[Tuple[int, int]] = set()
         self.possible_wumpus: Set[Tuple[int, int]] = set()
+        self.stench_positions: Set[Tuple[int, int]] = set()
+        self.shot_path: Set[Tuple[int, int]] = set()
         self.no_pit: Set[Tuple[int, int]] = {(0, 0)}
         self.no_wumpus: Set[Tuple[int, int]] = {(0, 0)}
 
@@ -54,10 +55,6 @@ class LogicalSingleAgent(BaseAgent):
         self._update_internal_state_from_last_action(percept)
         self.last_percept = percept
 
-        if percept.scream:
-            self.wumpus_alive = False
-            self.possible_wumpus.clear()
-
         self.visited.add(self.pos)
         self.safe.add(self.pos)
         self.no_pit.add(self.pos)
@@ -75,24 +72,29 @@ class LogicalSingleAgent(BaseAgent):
                 if n not in self.no_pit:
                     self.possible_pits.add(n)
 
+        # Remove stench observations near the arrow's path after a Wumpus dies.
+        if percept.scream:
+            for pos in list(self.stench_positions):
+                for n in self._get_neighbors(pos):
+                    if n in self.shot_path:
+                        self.stench_positions.discard(pos)
+                        break
+
         # Stench inference
-        if not percept.stench or not self.wumpus_alive:
+        if not percept.stench:
+            self.stench_positions.discard(self.pos)
             for n in neighbors:
                 self.no_wumpus.add(n)
                 self.possible_wumpus.discard(n)
         else:
-            candidates = {n for n in neighbors if n not in self.no_wumpus}
-            if not self.possible_wumpus:
-                self.possible_wumpus = candidates
-            else:
-                # Single wumpus intersection refinement
-                intersection = self.possible_wumpus.intersection(candidates)
-                if intersection:
-                    self.possible_wumpus = intersection
+            self.stench_positions.add(self.pos)
+            for n in neighbors:
+                if n not in self.no_wumpus:
+                    self.possible_wumpus.add(n)
 
         # Update confirmed safe cells
         for cell in list(self.no_pit):
-            if cell in self.no_wumpus or not self.wumpus_alive:
+            if cell in self.no_wumpus:
                 self.safe.add(cell)
 
     def _find_path(
@@ -140,20 +142,13 @@ class LogicalSingleAgent(BaseAgent):
 
     def choose_action(self) -> Action:
         # 1. Grab gold immediately if perceived
-        if self.last_percept.glitter and not self.has_gold:
+        if self.last_percept.glitter:
             self.action_queue.clear()
             self.last_action = Action.GRAB
             return Action.GRAB
 
-        # 2. If holding gold, return to (0, 0) and climb out
-        if self.has_gold:
-            if self.pos == (0, 0):
-                self.last_action = Action.CLIMB
-                return Action.CLIMB
-            if not self.action_queue:
-                path = self._find_path(self.pos, {(0, 0)})
-                if path:
-                    self.action_queue.extend(self._path_to_actions(path))
+        # 2. If holding gold, return to (0, 0) and climb out 
+        # -> Removed immediate return after picking up a gold (allow collecting multiple golds)
 
         # 3. Execute planned moves
         if self.action_queue:
@@ -172,7 +167,7 @@ class LogicalSingleAgent(BaseAgent):
                 return action
 
         # 5. If stuck and wumpus location is narrowed down, shoot if facing it
-        if self.has_arrow and self.wumpus_alive and len(self.possible_wumpus) == 1:
+        if self.has_arrow and len(self.possible_wumpus) == 1:
             target = next(iter(self.possible_wumpus))
             if target[0] == self.pos[0] or target[1] == self.pos[1]:
                 dx = (
@@ -186,9 +181,19 @@ class LogicalSingleAgent(BaseAgent):
                     else (1 if target[1] > self.pos[1] else -1)
                 )
                 target_dir = Direction((dx, dy))
-                if self.direction == target_dir:
+                if self.direction == target_dir:   # Record the arrow's path
+                    self.shot_path.clear()
+                    x = self.pos[0] + dx
+                    y = self.pos[1] + dy
+
+                    while 0 <= x < self.world_width and 0 <= y < self.world_height:
+                        self.shot_path.add((x, y))
+                        x += dx
+                        y += dy
+
                     self.last_action = Action.SHOOT
                     return Action.SHOOT
+                
                 else:
                     action = (
                         Action.TURN_LEFT

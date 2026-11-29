@@ -137,6 +137,7 @@ class WumpusWorld:
                 if state.position in self.gold:
                     self.gold.remove(state.position)
                     state.has_gold = True
+                    state.gold_count += 1
 
             elif action == Action.SHOOT:
                 if state.has_arrow:
@@ -148,7 +149,7 @@ class WumpusWorld:
                 if state.position == (0, 0):
                     state.escaped = True
                     if state.has_gold:
-                        state.score += 1000
+                        state.score += 1000 * state.gold_count
 
         return {
             agent_id: self.get_percept(agent_id, bump=bumps[agent_id])
