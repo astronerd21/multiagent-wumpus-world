@@ -1,9 +1,10 @@
 import customtkinter as ctk
 
-ctk.set_appearance_mode("system")  # "light", "dark" or "system"
+ctk.set_appearance_mode("light")  # "light", "dark" or "system"
 
 TILE_SIZE = 60
 GRID_SIZE = 10
+AUTO_STEP_DELAY_MS = 200
 
 COLORS = {
     "unvisited": "#2B2D31",
@@ -28,6 +29,7 @@ class WumpusWorldApp:
         self.root.geometry("800x600")
         self.root.resizable(False, False)
         self.on_step = on_step
+        self.auto_running = False
 
         self.label = ctk.CTkLabel(
             root, text="Multiagent Wumpus World", font=("Arial", 14, "bold")
@@ -53,10 +55,22 @@ class WumpusWorldApp:
         self.status_label = ctk.CTkLabel(root, text=initial_status, font=("Arial", 10))
         self.status_label.pack(pady=(8, 4))
 
+        self.button_frame = ctk.CTkFrame(root, fg_color="transparent")
+        self.button_frame.pack(pady=(4, 12))
+
         self.step_button = ctk.CTkButton(
-            root, text="Next Step", command=self._handle_step
+            self.button_frame, text="Next Step", command=self._handle_step
         )
-        self.step_button.pack(pady=(4, 12))
+        self.step_button.pack(side="left", padx=6)
+
+        self.auto_button = ctk.CTkButton(
+            self.button_frame,
+            text="Auto Run",
+            fg_color="#2B7A78",
+            hover_color="#205C5A",
+            command=self._toggle_auto_run,
+        )
+        self.auto_button.pack(side="left", padx=6)
 
         self._draw_board(initial_state)
 
@@ -156,4 +170,20 @@ class WumpusWorldApp:
         self.status_label.configure(text=status_text)
 
         if is_done:
+            self.auto_running = False
             self.step_button.configure(state="disabled")
+            self.auto_button.configure(state="disabled", text="Auto Run")
+
+    def _toggle_auto_run(self) -> None:
+        self.auto_running = not self.auto_running
+        if self.auto_running:
+            self.auto_button.configure(text="Pause")
+            self._auto_step()
+        else:
+            self.auto_button.configure(text="Auto Run")
+
+    def _auto_step(self) -> None:
+        if self.auto_running:
+            self._handle_step()
+            if self.auto_running:
+                self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
