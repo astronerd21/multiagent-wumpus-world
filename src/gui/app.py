@@ -30,6 +30,8 @@ class WumpusWorldApp:
         self.root.resizable(False, False)
         self.on_step = on_step
         self.auto_running = False
+        self.current_state = initial_state
+        self.fog_of_war = ctk.BooleanVar(value=True)
 
         self.label = ctk.CTkLabel(
             root, text="Multiagent Wumpus World", font=("Arial", 14, "bold")
@@ -72,7 +74,7 @@ class WumpusWorldApp:
         )
         self.auto_button.pack(side="left", padx=6)
 
-        self._draw_board(initial_state)
+        self._draw_board(self.current_state)
 
     def _build_legend(self, parent: ctk.CTkFrame) -> None:
         legend_items = [
@@ -111,8 +113,21 @@ class WumpusWorldApp:
                 font=("Arial", 12),
             ).pack(side="left", padx=10)
 
+        self.fog_switch = ctk.CTkSwitch(
+            legend_frame,
+            text="Fog of War",
+            variable=self.fog_of_war,
+            font=("Arial", 12),
+            command=self._on_fog_toggle,
+        )
+        self.fog_switch.pack(anchor="w", pady=(16, 0))
+
+    def _on_fog_toggle(self) -> None:
+        self._draw_board(self.current_state)
+
     def _draw_board(self, state: dict) -> None:
         self.canvas.delete("all")
+        hide_unvisited = self.fog_of_war.get()
 
         for x in range(GRID_SIZE):
             for y in range(GRID_SIZE):
@@ -122,7 +137,7 @@ class WumpusWorldApp:
                 x2 = x1 + TILE_SIZE
                 y2 = y1 + TILE_SIZE
 
-                if cell not in state["visited"]:
+                if hide_unvisited and cell not in state["visited"]:
                     color = COLORS["unvisited"]
                 elif cell in state["pits"]:
                     color = COLORS["pit"]
@@ -166,7 +181,8 @@ class WumpusWorldApp:
             return
 
         board_state, status_text, is_done = result
-        self._draw_board(board_state)
+        self.current_state = board_state
+        self._draw_board(self.current_state)
         self.status_label.configure(text=status_text)
 
         if is_done:
