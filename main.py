@@ -1,5 +1,6 @@
 import argparse
 import random
+from src.environment.models import Direction
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
 
@@ -9,6 +10,13 @@ DEFAULT_WORLD_CONFIG = {
     "pit_prob": 0.1,
     "num_wumpuses": 3,
     "num_gold": 2,
+}
+
+DIRECTION_ARROWS = {
+    Direction.NORTH: "A^",
+    Direction.EAST: "A>",
+    Direction.SOUTH: "Av",
+    Direction.WEST: "A<",
 }
 
 
@@ -76,6 +84,32 @@ def start_gui(seed: int) -> None:
     )
     world.register_agent(agent.agent_id, start_pos=(0, 0))
     percept = world.get_percept(agent.agent_id)
+    visited = {state.position for state in world.agents.values()}
+
+    def get_board_state() -> dict:
+        for agent_state in world.agents.values():
+            visited.add(agent_state.position)
+
+        breeze_tiles = {n for pos in world.pits for n in world.get_neighbors(pos)}
+        stench_tiles = {n for pos in world.wumpuses for n in world.get_neighbors(pos)}
+        active_agents = [
+            {
+                "position": s.position,
+                "label": DIRECTION_ARROWS.get(s.direction, "A"),
+            }
+            for s in world.agents.values()
+            if s.alive and not s.escaped
+        ]
+
+        return {
+            "visited": visited,
+            "pits": world.pits,
+            "wumpuses": world.wumpuses,
+            "gold": world.gold,
+            "breeze_tiles": breeze_tiles,
+            "stench_tiles": stench_tiles,
+            "agents": active_agents,
+        }
 
     def step_simulation():
         nonlocal percept
@@ -97,12 +131,12 @@ def start_gui(seed: int) -> None:
         if world.is_done():
             status += " (Finished)"
 
-        return world.render_ascii(), status, world.is_done()
+        return get_board_state(), status, world.is_done()
 
     root = ctk.CTk()
     WumpusWorldApp(
         root,
-        initial_board=world.render_ascii(),
+        initial_state=get_board_state(),
         initial_status=f"Seed: {seed} | Step: 0 | Score: 0",
         on_step=step_simulation,
     )

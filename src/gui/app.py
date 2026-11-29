@@ -2,6 +2,9 @@ import customtkinter as ctk
 
 ctk.set_appearance_mode("light")  # "light", "dark" or "system"
 
+TILE_SIZE = 60
+GRID_SIZE = 10
+
 COLORS = {
     "unvisited": "#2B2D31",
     "visited": "#E6E8EC",
@@ -17,10 +20,13 @@ COLORS = {
 
 
 class WumpusWorldApp:
-    def __init__(self, root: ctk.CTk, initial_board: str, initial_status: str, on_step):
+    def __init__(
+        self, root: ctk.CTk, initial_state: dict, initial_status: str, on_step
+    ):
         self.root = root
         self.root.title("Multiagent Wumpus World")
-        self.root.geometry("800x400")
+        self.root.geometry("800x600")
+        self.root.resizable(False, False)
         self.on_step = on_step
 
         self.label = ctk.CTkLabel(
@@ -28,10 +34,16 @@ class WumpusWorldApp:
         )
         self.label.pack(pady=10)
 
-        self.board_label = ctk.CTkLabel(
-            root, text=initial_board, font=("Courier", 12), justify="left"
+        canvas_size = GRID_SIZE * TILE_SIZE
+        self.canvas = ctk.CTkCanvas(
+            root,
+            width=canvas_size,
+            height=canvas_size,
+            bg=COLORS["unvisited"],
+            highlightthickness=1,
+            highlightbackground=COLORS["grid_line"],
         )
-        self.board_label.pack(pady=10)
+        self.canvas.pack(pady=10)
 
         self.status_label = ctk.CTkLabel(root, text=initial_status, font=("Arial", 10))
         self.status_label.pack(pady=5)
@@ -41,13 +53,64 @@ class WumpusWorldApp:
         )
         self.step_button.pack(pady=10)
 
+        self._draw_board(initial_state)
+
+    def _draw_board(self, state: dict) -> None:
+        self.canvas.delete("all")
+
+        for x in range(GRID_SIZE):
+            for y in range(GRID_SIZE):
+                cell = (x, y)
+                x1 = x * TILE_SIZE
+                y1 = (GRID_SIZE - 1 - y) * TILE_SIZE  # (0,0) is bottom-left
+                x2 = x1 + TILE_SIZE
+                y2 = y1 + TILE_SIZE
+
+                if cell not in state["visited"]:
+                    color = COLORS["unvisited"]
+                elif cell in state["pits"]:
+                    color = COLORS["pit"]
+                elif cell in state["wumpuses"]:
+                    color = COLORS["wumpus"]
+                elif cell in state["gold"]:
+                    color = COLORS["gold"]
+                elif cell in state["breeze_tiles"] and cell in state["stench_tiles"]:
+                    color = COLORS["breeze_stench"]
+                elif cell in state["breeze_tiles"]:
+                    color = COLORS["breeze"]
+                elif cell in state["stench_tiles"]:
+                    color = COLORS["stench"]
+                else:
+                    color = COLORS["visited"]
+
+                self.canvas.create_rectangle(
+                    x1, y1, x2, y2, fill=color, outline=COLORS["grid_line"]
+                )
+
+        for agent in state["agents"]:
+            ax, ay = agent["position"]
+            cx = ax * TILE_SIZE + TILE_SIZE // 2
+            cy = (GRID_SIZE - 1 - ay) * TILE_SIZE + TILE_SIZE // 2
+            text_color = (
+                "white"
+                if ((ax, ay) in state["pits"] or (ax, ay) in state["wumpuses"])
+                else "black"
+            )
+            self.canvas.create_text(
+                cx,
+                cy,
+                text=agent["label"],
+                fill=text_color,
+                font=("Consolas", 13, "bold"),
+            )
+
     def _handle_step(self) -> None:
         result = self.on_step()
         if result is None:
             return
 
-        board_text, status_text, is_done = result
-        self.board_label.configure(text=board_text)
+        board_state, status_text, is_done = result
+        self._draw_board(board_state)
         self.status_label.configure(text=status_text)
 
         if is_done:
