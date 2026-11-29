@@ -4,7 +4,7 @@ ctk.set_appearance_mode("light")  # "light", "dark" or "system"
 
 TILE_SIZE = 60
 GRID_SIZE = 10
-AUTO_STEP_DELAY_MS = 200
+AUTO_STEP_DELAY_MS = 300
 
 COLORS = {
     "unvisited": "#2B2D31",
@@ -22,13 +22,14 @@ COLORS = {
 
 class WumpusWorldApp:
     def __init__(
-        self, root: ctk.CTk, initial_state: dict, initial_status: str, on_step
+        self, root: ctk.CTk, initial_state: dict, initial_status: str, on_step, on_reset
     ):
         self.root = root
         self.root.title("Multiagent Wumpus World")
         self.root.geometry("800x600")
         self.root.resizable(False, False)
         self.on_step = on_step
+        self.on_reset = on_reset
         self.auto_running = False
         self.current_state = initial_state
         self.fog_of_war = ctk.BooleanVar(value=True)
@@ -73,6 +74,15 @@ class WumpusWorldApp:
             command=self._toggle_auto_run,
         )
         self.auto_button.pack(side="left", padx=6)
+
+        self.reset_button = ctk.CTkButton(
+            self.button_frame,
+            text="New Seed",
+            fg_color="#5C6370",
+            hover_color="#434952",
+            command=self._handle_reset,
+        )
+        self.reset_button.pack(side="left", padx=6)
 
         self._draw_board(self.current_state)
 
@@ -189,6 +199,15 @@ class WumpusWorldApp:
             self.auto_running = False
             self.step_button.configure(state="disabled")
             self.auto_button.configure(state="disabled", text="Auto Run")
+
+    def _handle_reset(self) -> None:
+        self.auto_running = False
+        board_state, status_text = self.on_reset()
+        self.current_state = board_state
+        self._draw_board(self.current_state)
+        self.status_label.configure(text=status_text)
+        self.step_button.configure(state="normal")
+        self.auto_button.configure(state="normal", text="Auto Run")
 
     def _toggle_auto_run(self) -> None:
         self.auto_running = not self.auto_running

@@ -76,15 +76,21 @@ def start_gui(seed: int) -> None:
     import customtkinter as ctk
     from src.gui.app import WumpusWorldApp
 
-    world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
-    agent = LogicalSingleAgent(
-        agent_id="agent_1",
-        world_width=world.width,
-        world_height=world.height,
-    )
-    world.register_agent(agent.agent_id, start_pos=(0, 0))
-    percept = world.get_percept(agent.agent_id)
-    visited = {state.position for state in world.agents.values()}
+    current_seed = seed
+
+    def create_simulation(sim_seed: int):
+        new_world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=sim_seed)
+        new_agent = LogicalSingleAgent(
+            agent_id="agent_1",
+            world_width=new_world.width,
+            world_height=new_world.height,
+        )
+        new_world.register_agent(new_agent.agent_id, start_pos=(0, 0))
+        new_percept = new_world.get_percept(new_agent.agent_id)
+        new_visited = {state.position for state in new_world.agents.values()}
+        return new_world, new_agent, new_percept, new_visited
+
+    world, agent, percept, visited = create_simulation(current_seed)
 
     def get_board_state() -> dict:
         for agent_state in world.agents.values():
@@ -123,7 +129,7 @@ def start_gui(seed: int) -> None:
         state = world.agents[agent.agent_id]
 
         status = (
-            f"Seed: {seed} | "
+            f"Seed: {current_seed} | "
             f"Step: {world.step_count} | "
             f"Action: {action.name} | "
             f"Score: {state.score}"
@@ -133,12 +139,19 @@ def start_gui(seed: int) -> None:
 
         return get_board_state(), status, world.is_done()
 
+    def reset_simulation():
+        nonlocal current_seed, world, agent, percept, visited
+        current_seed = random.randint(0, 999_999)
+        world, agent, percept, visited = create_simulation(current_seed)
+        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
+
     root = ctk.CTk()
     WumpusWorldApp(
         root,
         initial_state=get_board_state(),
-        initial_status=f"Seed: {seed} | Step: 0 | Score: 0",
+        initial_status=f"Seed: {current_seed} | Step: 0 | Score: 0",
         on_step=step_simulation,
+        on_reset=reset_simulation,
     )
     root.mainloop()
 
