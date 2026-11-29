@@ -1,6 +1,6 @@
 import customtkinter as ctk
 
-ctk.set_appearance_mode("light")  # "light", "dark" or "system"
+ctk.set_appearance_mode("system")  # "light", "dark" or "system"
 
 TILE_SIZE = 60
 GRID_SIZE = 10
@@ -30,30 +30,72 @@ class WumpusWorldApp:
         self.on_step = on_step
 
         self.label = ctk.CTkLabel(
-            root, text="Multiagent Wumpus World", font=("Arial", 14)
+            root, text="Multiagent Wumpus World", font=("Arial", 14, "bold")
         )
-        self.label.pack(pady=10)
+        self.label.pack(pady=(12, 8))
+
+        self.center_frame = ctk.CTkFrame(root, fg_color="transparent")
+        self.center_frame.pack(pady=5)
 
         canvas_size = GRID_SIZE * TILE_SIZE
         self.canvas = ctk.CTkCanvas(
-            root,
+            self.center_frame,
             width=canvas_size,
             height=canvas_size,
             bg=COLORS["unvisited"],
             highlightthickness=1,
             highlightbackground=COLORS["grid_line"],
         )
-        self.canvas.pack(pady=10)
+        self.canvas.pack(side="left", padx=(0, 24))
+
+        self._build_legend(self.center_frame)
 
         self.status_label = ctk.CTkLabel(root, text=initial_status, font=("Arial", 10))
-        self.status_label.pack(pady=5)
+        self.status_label.pack(pady=(8, 4))
 
         self.step_button = ctk.CTkButton(
             root, text="Next Step", command=self._handle_step
         )
-        self.step_button.pack(pady=10)
+        self.step_button.pack(pady=(4, 12))
 
         self._draw_board(initial_state)
+
+    def _build_legend(self, parent: ctk.CTkFrame) -> None:
+        legend_items = [
+            ("Agent", COLORS["visited"], "A>", "black"),
+            ("Gold", COLORS["gold"], "", "black"),
+            ("Pit", COLORS["pit"], "", "white"),
+            ("Wumpus", COLORS["wumpus"], "", "white"),
+            ("Breeze", COLORS["breeze"], "", "black"),
+            ("Stench", COLORS["stench"], "", "black"),
+            ("Breeze + Stench", COLORS["breeze_stench"], "", "black"),
+            ("Visited", COLORS["visited"], "", "black"),
+            ("Unvisited", COLORS["unvisited"], "", "white"),
+        ]
+
+        legend_frame = ctk.CTkFrame(parent, fg_color="transparent")
+        legend_frame.pack(side="left", anchor="n", pady=4)
+
+        for label_text, color, symbol, text_color in legend_items:
+            row = ctk.CTkFrame(legend_frame, fg_color="transparent")
+            row.pack(fill="x", pady=4)
+
+            ctk.CTkLabel(
+                row,
+                text=symbol,
+                width=26,
+                height=26,
+                corner_radius=4,
+                fg_color=color,
+                text_color=text_color,
+                font=("Consolas", 11, "bold"),
+            ).pack(side="left")
+
+            ctk.CTkLabel(
+                row,
+                text=label_text,
+                font=("Arial", 12),
+            ).pack(side="left", padx=10)
 
     def _draw_board(self, state: dict) -> None:
         self.canvas.delete("all")
