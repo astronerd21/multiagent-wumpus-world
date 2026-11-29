@@ -25,7 +25,6 @@ class WumpusWorldApp:
     ):
         self.root = root
         self.root.title("Multiagent Wumpus World")
-        self.root.geometry("800x600")
         self.root.resizable(False, False)
         self.on_step = on_step
         self.on_reset = on_reset
@@ -39,7 +38,11 @@ class WumpusWorldApp:
         self.label.pack(pady=(12, 8))
 
         self.center_frame = ctk.CTkFrame(root, fg_color="transparent")
-        self.center_frame.pack(pady=5)
+        self.center_frame.pack(padx=20, pady=5)
+
+        scale = ctk.ScalingTracker.get_widget_scaling(root)
+        tile_px = int(46 * scale)
+        canvas_size = GRID_SIZE * tile_px
 
         canvas_size = GRID_SIZE * TILE_SIZE
         self.canvas = ctk.CTkCanvas(
