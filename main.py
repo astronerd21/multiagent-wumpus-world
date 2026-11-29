@@ -78,7 +78,7 @@ def start_gui(seed: int) -> None:
 
     current_seed = seed
 
-    def create_simulation(sim_seed: int):
+    def create_simulation(sim_seed: int, mode: str = "single"):
         new_world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=sim_seed)
         new_agent = LogicalSingleAgent(
             agent_id="agent_1",

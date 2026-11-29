@@ -10,7 +10,6 @@ COLORS = {
     "unvisited": "#2B2D31",
     "visited": "#E6E8EC",
     "grid_line": "#949BA4",
-    "agent": "#0064FF",
     "wumpus": "#960000",
     "gold": "#FFD700",
     "pit": "#323232",
