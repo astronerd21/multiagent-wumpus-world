@@ -2,8 +2,7 @@ import customtkinter as ctk
 
 ctk.set_appearance_mode("light")  # "light", "dark" or "system"
 
-TILE_SIZE = 60
-GRID_SIZE = 10
+CANVAS_BASE_SIZE = 460
 AUTO_STEP_DELAY_MS = 300
 
 COLORS = {
@@ -26,6 +25,7 @@ class WumpusWorldApp:
         self.root = root
         self.root.title("Multiagent Wumpus World")
         self.root.resizable(False, False)
+
         self.on_step = on_step
         self.on_reset = on_reset
         self.auto_running = False
@@ -41,14 +41,12 @@ class WumpusWorldApp:
         self.center_frame.pack(padx=20, pady=5)
 
         scale = ctk.ScalingTracker.get_widget_scaling(root)
-        tile_px = int(46 * scale)
-        canvas_size = GRID_SIZE * tile_px
+        self.canvas_px = int(CANVAS_BASE_SIZE * scale)
 
-        canvas_size = GRID_SIZE * TILE_SIZE
         self.canvas = ctk.CTkCanvas(
             self.center_frame,
-            width=canvas_size,
-            height=canvas_size,
+            width=self.canvas_px,
+            height=self.canvas_px,
             bg=COLORS["unvisited"],
             highlightthickness=1,
             highlightbackground=COLORS["grid_line"],
@@ -141,13 +139,17 @@ class WumpusWorldApp:
         self.canvas.delete("all")
         hide_unvisited = self.fog_of_war.get()
 
-        for x in range(GRID_SIZE):
-            for y in range(GRID_SIZE):
+        width = state.get("width", 10)
+        height = state.get("height", 10)
+        tile_size = self.canvas_px / max(width, height)
+
+        for x in range(width):
+            for y in range(height):
                 cell = (x, y)
-                x1 = x * TILE_SIZE
-                y1 = (GRID_SIZE - 1 - y) * TILE_SIZE  # (0,0) is bottom-left
-                x2 = x1 + TILE_SIZE
-                y2 = y1 + TILE_SIZE
+                x1 = x * tile_size
+                y1 = (height - 1 - y) * tile_size  # (0,0) is bottom-left
+                x2 = x1 + tile_size
+                y2 = y1 + tile_size
 
                 if hide_unvisited and cell not in state["visited"]:
                     color = COLORS["unvisited"]
@@ -170,11 +172,12 @@ class WumpusWorldApp:
                     x1, y1, x2, y2, fill=color, outline=COLORS["grid_line"]
                 )
 
+        font_size = max(8, int(tile_size * 0.34))
         for agent in state["agents"]:
             ax, ay = agent["position"]
-            cx = ax * TILE_SIZE + TILE_SIZE // 2
-            cy = (GRID_SIZE - 1 - ay) * TILE_SIZE + TILE_SIZE // 2
-            text_color = (
+            cx = ax * tile_size + tile_size / 2
+            cy = (height - 1 - ay) * tile_size + tile_size / 2
+            default_color = (
                 "white"
                 if ((ax, ay) in state["pits"] or (ax, ay) in state["wumpuses"])
                 else "black"
@@ -183,8 +186,8 @@ class WumpusWorldApp:
                 cx,
                 cy,
                 text=agent["label"],
-                fill=text_color,
-                font=("Consolas", 13, "bold"),
+                fill=agent.get("color", default_color),
+                font=("Consolas", font_size, "bold"),
             )
 
     def _handle_step(self) -> None:

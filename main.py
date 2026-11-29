@@ -108,6 +108,8 @@ def start_gui(seed: int) -> None:
         ]
 
         return {
+            "width": world.width,
+            "height": world.height,
             "visited": visited,
             "pits": world.pits,
             "wumpuses": world.wumpuses,
