@@ -1,6 +1,6 @@
 import argparse
 import random
-import tkinter as tk
+from src.environment.models import Direction
 from src.environment.world import WumpusWorld
 from src.agents.single_agent import LogicalSingleAgent
 
@@ -12,65 +12,12 @@ DEFAULT_WORLD_CONFIG = {
     "num_gold": 2,
 }
 
-
-class WumpusWorldApp:
-    def __init__(self, root: tk.Tk, seed: int = 42):
-        self.root = root
-        self.root.title("Multiagent Wumpus World")
-        self.root.geometry("800x400")
-        self.seed = seed
-
-        self.label = tk.Label(root, text="Multiagent Wumpus World", font=("Arial", 14))
-        self.label.pack(pady=10)
-
-        # World and agent setup
-        self.world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=self.seed)
-
-        self.agent = LogicalSingleAgent(
-            agent_id="agent_1",
-            world_width=self.world.width,
-            world_height=self.world.height,
-        )
-        self.world.register_agent(self.agent.agent_id, start_pos=(0, 0))
-        self.percept = self.world.get_percept(self.agent.agent_id)
-
-        self.board_label = tk.Label(
-            root, text=self.world.render_ascii(), font=("Courier", 12), justify="left"
-        )
-        self.board_label.pack(pady=10)
-
-        self.status_label = tk.Label(
-            root, text=f"Seed: {self.seed} | Step: 0 | Score: 0", font=("Arial", 10)
-        )
-        self.status_label.pack(pady=5)
-
-        self.step_button = tk.Button(
-            root, text="Next Step", command=self.step_simulation
-        )
-        self.step_button.pack(pady=10)
-
-    def step_simulation(self) -> None:
-        if self.world.is_done():
-            return
-
-        self.agent.perceive(self.percept)
-        action = self.agent.choose_action()
-        percepts = self.world.step({self.agent.agent_id: action})
-        self.percept = percepts[self.agent.agent_id]
-        state = self.world.agents[self.agent.agent_id]
-
-        self.board_label.config(text=self.world.render_ascii())
-        status = (
-            f"Seed: {self.seed} | "
-            f"Step: {self.world.step_count} | "
-            f"Action: {action.name} | "
-            f"Score: {state.score}"
-        )
-        if self.world.is_done():
-            status += " (Finished)"
-            self.step_button.config(state=tk.DISABLED)
-
-        self.status_label.config(text=status)
+DIRECTION_ARROWS = {
+    Direction.NORTH: "A^",
+    Direction.EAST: "A>",
+    Direction.SOUTH: "Av",
+    Direction.WEST: "A<",
+}
 
 
 def run_episode(seed: int = 42, verbose: bool = True) -> dict:
@@ -108,21 +55,120 @@ def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     }
 
 
-def run_benchmark(episodes: int = 500) -> None:
+def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
+    if mode == "multi":
+        return "Multi Agent benchmark is not implemented yet."
+
     results = [run_episode(seed=i, verbose=False) for i in range(episodes)]
     wins = sum(1 for r in results if r["has_gold"] and r["escaped"])
     deaths = sum(1 for r in results if not r["alive"])
     avg_score = sum(r["score"] for r in results) / episodes
     avg_steps = sum(r["steps"] for r in results) / episodes
 
-    print(f"Benchmark over {episodes} episodes:")
-    print(f"  Wins (Gold + Escaped): {wins} ({wins / episodes:.1%})")
-    print(f"  Deaths:                {deaths} ({deaths / episodes:.1%})")
-    print(
-        f"  Safe Retreats:         {episodes - wins - deaths} ({(episodes - wins - deaths) / episodes:.1%})"
+    return (
+        f"Benchmark ({mode.title()} Agent) over {episodes} episodes:\n"
+        f"  Wins (Gold + Escaped): {wins} ({wins / episodes:.1%})\n"
+        f"  Deaths:                {deaths} ({deaths / episodes:.1%})\n"
+        f"  Safe Retreats:         {episodes - wins - deaths} ({(episodes - wins - deaths) / episodes:.1%})\n"
+        f"  Average Score:         {avg_score:.2f}\n"
+        f"  Average Steps:         {avg_steps:.2f}"
     )
-    print(f"  Average Score:         {avg_score:.2f}")
-    print(f"  Average Steps:         {avg_steps:.2f}")
+
+
+def run_benchmark(episodes: int = 500) -> None:
+    print(format_benchmark(episodes))
+
+
+def start_gui(seed: int) -> None:
+    import customtkinter as ctk
+    from src.gui.app import WumpusWorldApp
+
+    current_seed = seed
+    current_mode = "single"
+
+    def create_simulation(sim_seed: int, mode: str = "single"):
+        new_world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=sim_seed)
+        new_agent = LogicalSingleAgent(
+            agent_id="agent_1",
+            world_width=new_world.width,
+            world_height=new_world.height,
+        )
+        new_world.register_agent(new_agent.agent_id, start_pos=(0, 0))
+        new_percept = new_world.get_percept(new_agent.agent_id)
+        new_visited = {state.position for state in new_world.agents.values()}
+        return new_world, new_agent, new_percept, new_visited
+
+    world, agent, percept, visited = create_simulation(current_seed, current_mode)
+
+    def get_board_state() -> dict:
+        for agent_state in world.agents.values():
+            visited.add(agent_state.position)
+
+        breeze_tiles = {n for pos in world.pits for n in world.get_neighbors(pos)}
+        stench_tiles = {n for pos in world.wumpuses for n in world.get_neighbors(pos)}
+        active_agents = [
+            {
+                "position": s.position,
+                "label": DIRECTION_ARROWS.get(s.direction, "A"),
+            }
+            for s in world.agents.values()
+            if s.alive and not s.escaped
+        ]
+
+        return {
+            "width": world.width,
+            "height": world.height,
+            "visited": visited,
+            "pits": world.pits,
+            "wumpuses": world.wumpuses,
+            "gold": world.gold,
+            "breeze_tiles": breeze_tiles,
+            "stench_tiles": stench_tiles,
+            "agents": active_agents,
+        }
+
+    def start_mode(mode: str):
+        nonlocal current_mode, world, agent, percept, visited
+        current_mode = mode
+        world, agent, percept, visited = create_simulation(current_seed, current_mode)
+        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
+
+    def step_simulation():
+        nonlocal percept
+        if world.is_done():
+            return None
+
+        agent.perceive(percept)
+        action = agent.choose_action()
+        percepts = world.step({agent.agent_id: action})
+        percept = percepts[agent.agent_id]
+        state = world.agents[agent.agent_id]
+
+        status = (
+            f"Seed: {current_seed} | "
+            f"Step: {world.step_count} | "
+            f"Score: {state.score}"
+        )
+        if world.is_done():
+            status += " (Finished)"
+
+        return get_board_state(), status, world.is_done()
+
+    def reset_simulation():
+        nonlocal current_seed, world, agent, percept, visited
+        current_seed = random.randint(0, 999_999)
+        world, agent, percept, visited = create_simulation(current_seed, current_mode)
+        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
+
+    root = ctk.CTk()
+    WumpusWorldApp(
+        root,
+        on_start_mode=start_mode,
+        on_step=step_simulation,
+        on_reset=reset_simulation,
+        on_benchmark=format_benchmark,
+    )
+    root.mainloop()
 
 
 if __name__ == "__main__":
@@ -147,6 +193,4 @@ if __name__ == "__main__":
         res = run_episode(seed=seed, verbose=True)
         print("Result:", res)
     else:
-        root = tk.Tk()
-        app = WumpusWorldApp(root, seed=seed)
-        root.mainloop()
+        start_gui(seed=seed)
