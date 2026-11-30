@@ -36,21 +36,23 @@ class WumpusWorldApp:
         scale = ctk.ScalingTracker.get_widget_scaling(root)
         self.canvas_px = int(CANVAS_BASE_SIZE * scale)
 
-        self.menu_frame = ctk.CTkFrame(
-            root, width=720, height=540, fg_color="transparent"
-        )
-        self.menu_frame.pack_propagate(False)
-
+        self.menu_frame = ctk.CTkFrame(root, fg_color="transparent")
         self.sim_frame = ctk.CTkFrame(root, fg_color="transparent")
-
-        self.benchmark_frame = ctk.CTkFrame(
-            root, width=720, height=540, fg_color="transparent"
-        )
-        self.benchmark_frame.pack_propagate(False)
+        self.benchmark_frame = ctk.CTkFrame(root, fg_color="transparent")
 
         self._build_menu()
         self._build_simulation()
         self._build_benchmark()
+
+        self.sim_frame.pack(fill="both", expand=True)
+        self.root.update_idletasks()
+        target_w = int(self.sim_frame.winfo_reqwidth() / scale)
+        target_h = int(self.sim_frame.winfo_reqheight() / scale)
+        self.sim_frame.pack_forget()
+
+        for frame in (self.menu_frame, self.sim_frame, self.benchmark_frame):
+            frame.configure(width=target_w, height=target_h)
+            frame.pack_propagate(False)
 
         self._show_frame(self.menu_frame)
 
