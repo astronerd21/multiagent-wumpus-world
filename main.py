@@ -16,7 +16,7 @@ def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
 
     agent = LogicalSingleAgent(
-        agent_id="agent_1", world_width=world.width, world_height=world.height
+        agent_id="agent_1", world_width=world.width, world_height=world.height, target_gold=len(world.gold),
     )
     world.register_agent(agent.agent_id, start_pos=(0, 0))
 
@@ -73,6 +73,7 @@ def start_gui(seed: int) -> None:
         agent_id="agent_1",
         world_width=world.width,
         world_height=world.height,
+        target_gold=len(world.gold),
     )
     world.register_agent(agent.agent_id, start_pos=(0, 0))
     percept = world.get_percept(agent.agent_id)

@@ -10,11 +10,13 @@ class LogicalSingleAgent(BaseAgent):
     and BFS pathfinding over verified safe cells.
     """
 
-    def __init__(self, agent_id: str, world_width: int, world_height: int):
+    def __init__(self, agent_id: str, world_width: int, world_height: int, target_gold: int):
         super().__init__(agent_id, world_width, world_height)
         self.pos: Tuple[int, int] = (0, 0)
         self.direction: Direction = Direction.EAST
         self.has_gold: bool = False
+        self.gold_count = 0
+        self.target_gold = target_gold
         self.has_arrow: bool = True
 
         self.visited: Set[Tuple[int, int]] = {(0, 0)}
@@ -22,7 +24,7 @@ class LogicalSingleAgent(BaseAgent):
         self.possible_pits: Set[Tuple[int, int]] = set()
         self.possible_wumpus: Set[Tuple[int, int]] = set()
         self.stench_positions: Set[Tuple[int, int]] = set()
-        self.shot_path: Set[Tuple[int, int]] = set()
+        self.shot_path: List[Tuple[int, int]] = []
         self.no_pit: Set[Tuple[int, int]] = {(0, 0)}
         self.no_wumpus: Set[Tuple[int, int]] = {(0, 0)}
 
@@ -48,6 +50,7 @@ class LogicalSingleAgent(BaseAgent):
             self.pos = (self.pos[0] + dx, self.pos[1] + dy)
         elif self.last_action == Action.GRAB and self.last_percept.glitter:
             self.has_gold = True
+            self.gold_count += 1
         elif self.last_action == Action.SHOOT:
             self.has_arrow = False
 
@@ -58,6 +61,7 @@ class LogicalSingleAgent(BaseAgent):
         self.visited.add(self.pos)
         self.safe.add(self.pos)
         self.no_pit.add(self.pos)
+        self.possible_pits.discard(self.pos)
         self.no_wumpus.add(self.pos)
 
         neighbors = self._get_neighbors(self.pos)
@@ -73,7 +77,21 @@ class LogicalSingleAgent(BaseAgent):
                     self.possible_pits.add(n)
 
         # Remove stench observations near the arrow's path after a Wumpus dies.
-        if percept.scream:
+        if self.last_action == Action.SHOOT:
+            if percept.scream:
+                first_cell_done = False     # Hit
+                for cell in self.shot_path:
+                    if not first_cell_done and cell not in self.no_wumpus:
+                        self.no_wumpus.add(cell)
+                        self.possible_wumpus.discard(cell)
+                        first_cell_done = True
+            else:
+                for cell in self.shot_path:   # Miss (no scream)
+                    self.no_wumpus.add(cell)
+                    self.possible_wumpus.discard(cell)
+        
+        # After a hit, clear old stench records
+        if percept.scream:      
             for pos in list(self.stench_positions):
                 for n in self._get_neighbors(pos):
                     if n in self.shot_path:
@@ -147,8 +165,15 @@ class LogicalSingleAgent(BaseAgent):
             self.last_action = Action.GRAB
             return Action.GRAB
 
-        # 2. If holding gold, return to (0, 0) and climb out 
-        # -> Removed immediate return after picking up a gold (allow collecting multiple golds)
+        # 2. Return after collecting the target amount of gold
+        if self.gold_count >= self.target_gold:
+            if self.pos == (0, 0):
+                self.last_action = Action.CLIMB
+                return Action.CLIMB
+            if not self.action_queue:
+                path = self._find_path(self.pos, {(0, 0)})
+                if path:
+                    self.action_queue.extend(self._path_to_actions(path))
 
         # 3. Execute planned moves
         if self.action_queue:
@@ -167,9 +192,17 @@ class LogicalSingleAgent(BaseAgent):
                 return action
 
         # 5. If stuck and wumpus location is narrowed down, shoot if facing it
-        if self.has_arrow and len(self.possible_wumpus) == 1:
-            target = next(iter(self.possible_wumpus))
-            if target[0] == self.pos[0] or target[1] == self.pos[1]:
+        if self.has_arrow:
+            for pos in self.stench_positions:
+                candidates = set(self._get_neighbors(pos)) - self.no_wumpus
+                if len(candidates) != 1:
+                    continue
+                target = candidates.pop()
+                if target[0] == self.pos[0] or target[1] == self.pos[1]:
+                    break
+            else:
+                target = None
+            if target is not None:
                 dx = (
                     0
                     if target[0] == self.pos[0]
@@ -187,7 +220,7 @@ class LogicalSingleAgent(BaseAgent):
                     y = self.pos[1] + dy
 
                     while 0 <= x < self.world_width and 0 <= y < self.world_height:
-                        self.shot_path.add((x, y))
+                        self.shot_path.append((x, y))
                         x += dx
                         y += dy
 
