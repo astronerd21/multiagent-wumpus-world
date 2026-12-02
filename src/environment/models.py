@@ -47,3 +47,4 @@ class AgentState:
     has_arrow: bool = True
     escaped: bool = False
     score: int = 0
+    gold_count: int = 0
