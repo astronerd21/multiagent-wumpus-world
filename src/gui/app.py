@@ -337,7 +337,6 @@ class WumpusWorldApp:
                 self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
 
     def _on_key_step(self, event=None) -> None:
-        # Trigger next step via keyboard when active
         if (
             self.sim_frame.winfo_ismapped()
             and str(self.step_button.cget("state")) == "normal"
@@ -345,7 +344,6 @@ class WumpusWorldApp:
             self._handle_step()
 
     def _on_key_auto(self, event=None) -> None:
-        # Toggle auto-run via keyboard when active
         if (
             self.sim_frame.winfo_ismapped()
             and str(self.auto_button.cget("state")) == "normal"
@@ -353,18 +351,15 @@ class WumpusWorldApp:
             self._toggle_auto_run()
 
     def _on_key_reset(self, event=None) -> None:
-        # Generate a new seed via keyboard
         if self.sim_frame.winfo_ismapped():
             self._handle_reset()
 
     def _on_key_fog(self, event=None) -> None:
-        # Toggle fog of war visibility via keyboard
         if self.sim_frame.winfo_ismapped():
             self.fog_of_war.set(not self.fog_of_war.get())
             self._on_fog_toggle()
 
     def _on_key_menu(self, event=None) -> None:
-        # Return to main menu via Escape key
         if self.sim_frame.winfo_ismapped() or self.benchmark_frame.winfo_ismapped():
             self._show_frame(self.menu_frame)
 
