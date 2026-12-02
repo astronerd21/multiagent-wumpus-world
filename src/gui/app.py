@@ -56,6 +56,16 @@ class WumpusWorldApp:
 
         self._show_frame(self.menu_frame)
 
+        # Keyboard shortcuts for simulation controls
+        self.root.bind("<space>", self._on_key_step)
+        self.root.bind("<Right>", self._on_key_step)
+        self.root.bind("<Return>", self._on_key_auto)
+        self.root.bind("<r>", self._on_key_reset)
+        self.root.bind("<R>", self._on_key_reset)
+        self.root.bind("<f>", self._on_key_fog)
+        self.root.bind("<F>", self._on_key_fog)
+        self.root.bind("<Escape>", self._on_key_menu)
+
     def _show_frame(self, target_frame: ctk.CTkFrame) -> None:
         self.auto_running = False
         for frame in (self.menu_frame, self.sim_frame, self.benchmark_frame):
@@ -114,8 +124,8 @@ class WumpusWorldApp:
 
         ctk.CTkButton(
             top_bar,
-            text="← Main Menu",
-            width=110,
+            text="← Main Menu [Esc]",
+            width=145,
             height=28,
             fg_color="#5C6370",
             hover_color="#434952",
@@ -125,7 +135,7 @@ class WumpusWorldApp:
         self.sim_title = ctk.CTkLabel(
             top_bar, text="Single Agent Mode", font=("Arial", 14, "bold")
         )
-        self.sim_title.pack(side="left", padx=140)
+        self.sim_title.pack(side="left", padx=105)
 
         self.center_frame = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
         self.center_frame.pack(padx=20, pady=5)
@@ -149,13 +159,13 @@ class WumpusWorldApp:
         self.button_frame.pack(pady=(4, 12))
 
         self.step_button = ctk.CTkButton(
-            self.button_frame, text="Next Step", command=self._handle_step
+            self.button_frame, text="Next Step [Space/→]", command=self._handle_step
         )
         self.step_button.pack(side="left", padx=6)
 
         self.auto_button = ctk.CTkButton(
             self.button_frame,
-            text="Auto Run",
+            text="Auto Run [Enter]",
             fg_color="#2B7A78",
             hover_color="#205C5A",
             command=self._toggle_auto_run,
@@ -164,7 +174,7 @@ class WumpusWorldApp:
 
         self.reset_button = ctk.CTkButton(
             self.button_frame,
-            text="New Seed",
+            text="New Seed [R]",
             fg_color="#5C6370",
             hover_color="#434952",
             command=self._handle_reset,
@@ -210,7 +220,7 @@ class WumpusWorldApp:
 
         self.fog_switch = ctk.CTkSwitch(
             legend_frame,
-            text="Fog of War",
+            text="Fog of War [F]",
             variable=self.fog_of_war,
             font=("Arial", 12),
             command=self._on_fog_toggle,
@@ -225,7 +235,7 @@ class WumpusWorldApp:
         )
         self.status_label.configure(text=status_text)
         self.step_button.configure(state="normal")
-        self.auto_button.configure(state="normal", text="Auto Run")
+        self.auto_button.configure(state="normal", text="Auto Run [Enter]")
         self._draw_board(self.current_state)
         self._show_frame(self.sim_frame)
 
@@ -301,7 +311,7 @@ class WumpusWorldApp:
         if is_done:
             self.auto_running = False
             self.step_button.configure(state="disabled")
-            self.auto_button.configure(state="disabled", text="Auto Run")
+            self.auto_button.configure(state="disabled", text="Auto Run [Enter]")
 
     def _handle_reset(self) -> None:
         self.auto_running = False
@@ -310,15 +320,15 @@ class WumpusWorldApp:
         self._draw_board(self.current_state)
         self.status_label.configure(text=status_text)
         self.step_button.configure(state="normal")
-        self.auto_button.configure(state="normal", text="Auto Run")
+        self.auto_button.configure(state="normal", text="Auto Run [Enter]")
 
     def _toggle_auto_run(self) -> None:
         self.auto_running = not self.auto_running
         if self.auto_running:
-            self.auto_button.configure(text="Pause")
+            self.auto_button.configure(text="Pause [Enter]")
             self._auto_step()
         else:
-            self.auto_button.configure(text="Auto Run")
+            self.auto_button.configure(text="Auto Run [Enter]")
 
     def _auto_step(self) -> None:
         if self.auto_running:
@@ -326,14 +336,41 @@ class WumpusWorldApp:
             if self.auto_running:
                 self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
 
+    def _on_key_step(self, event=None) -> None:
+        if (
+            self.sim_frame.winfo_ismapped()
+            and str(self.step_button.cget("state")) == "normal"
+        ):
+            self._handle_step()
+
+    def _on_key_auto(self, event=None) -> None:
+        if (
+            self.sim_frame.winfo_ismapped()
+            and str(self.auto_button.cget("state")) == "normal"
+        ):
+            self._toggle_auto_run()
+
+    def _on_key_reset(self, event=None) -> None:
+        if self.sim_frame.winfo_ismapped():
+            self._handle_reset()
+
+    def _on_key_fog(self, event=None) -> None:
+        if self.sim_frame.winfo_ismapped():
+            self.fog_of_war.set(not self.fog_of_war.get())
+            self._on_fog_toggle()
+
+    def _on_key_menu(self, event=None) -> None:
+        if self.sim_frame.winfo_ismapped() or self.benchmark_frame.winfo_ismapped():
+            self._show_frame(self.menu_frame)
+
     def _build_benchmark(self) -> None:
         top_bar = ctk.CTkFrame(self.benchmark_frame, fg_color="transparent")
         top_bar.pack(fill="x", padx=20, pady=(12, 4))
 
         ctk.CTkButton(
             top_bar,
-            text="← Main Menu",
-            width=110,
+            text="← Main Menu [Esc]",
+            width=145,
             height=28,
             fg_color="#5C6370",
             hover_color="#434952",
