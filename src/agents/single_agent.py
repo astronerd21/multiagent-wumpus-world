@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Set, Tuple, List, Optional, Dict
+from typing import Set, Tuple, List, Optional
 from src.agents.base_agent import BaseAgent
 from src.environment.models import Action, Percept, Direction
 
@@ -10,7 +10,9 @@ class LogicalSingleAgent(BaseAgent):
     and BFS pathfinding over verified safe cells.
     """
 
-    def __init__(self, agent_id: str, world_width: int, world_height: int, target_gold: int):
+    def __init__(
+        self, agent_id: str, world_width: int, world_height: int, target_gold: int
+    ):
         super().__init__(agent_id, world_width, world_height)
         self.pos: Tuple[int, int] = (0, 0)
         self.direction: Direction = Direction.EAST
@@ -76,27 +78,28 @@ class LogicalSingleAgent(BaseAgent):
                 if n not in self.no_pit:
                     self.possible_pits.add(n)
 
-        # Remove stench observations near the arrow's path after a Wumpus dies.
+        # Evaluate arrow hit or miss along the ordered shot_path
+        killed_cell: Optional[Tuple[int, int]] = None
         if self.last_action == Action.SHOOT:
             if percept.scream:
-                first_cell_done = False     # Hit
+                all_stench_neighbors = {
+                    n for s in self.stench_positions for n in self._get_neighbors(s)
+                }
                 for cell in self.shot_path:
-                    if not first_cell_done and cell not in self.no_wumpus:
+                    if cell not in self.no_wumpus and cell in all_stench_neighbors:
                         self.no_wumpus.add(cell)
                         self.possible_wumpus.discard(cell)
-                        first_cell_done = True
+                        killed_cell = cell
+                        break
             else:
-                for cell in self.shot_path:   # Miss (no scream)
+                for cell in self.shot_path:  # Miss (no scream)
                     self.no_wumpus.add(cell)
                     self.possible_wumpus.discard(cell)
-        
-        # After a hit, clear old stench records
-        if percept.scream:      
-            for pos in list(self.stench_positions):
-                for n in self._get_neighbors(pos):
-                    if n in self.shot_path:
-                        self.stench_positions.discard(pos)
-                        break
+
+        # After a hit, clear old stench records around the killed Wumpus
+        if percept.scream and killed_cell is not None:
+            for adj in self._get_neighbors(killed_cell):
+                self.stench_positions.discard(adj)
 
         # Stench inference
         if not percept.stench:
@@ -214,7 +217,7 @@ class LogicalSingleAgent(BaseAgent):
                     else (1 if target[1] > self.pos[1] else -1)
                 )
                 target_dir = Direction((dx, dy))
-                if self.direction == target_dir:   # Record the arrow's path
+                if self.direction == target_dir:  # Record the arrow's path
                     self.shot_path.clear()
                     x = self.pos[0] + dx
                     y = self.pos[1] + dy
@@ -226,7 +229,7 @@ class LogicalSingleAgent(BaseAgent):
 
                     self.last_action = Action.SHOOT
                     return Action.SHOOT
-                
+
                 else:
                     action = (
                         Action.TURN_LEFT
