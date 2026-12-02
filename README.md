@@ -17,7 +17,6 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
 ### Prerequisites
 
 * Python 3.10 or higher
-* Standard library `tkinter` (on Linux systems, install via `sudo apt install python3-tk` if needed)
 
 ### Installation & Quickstart
 
@@ -34,7 +33,7 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
 
 ## Authors & Group Members
 
-* **astronerd21**, **MeisterBrowser**
+* **astronerd21**, **MeisterBrowser**, **mojo532**, **Simon-jz**
 * Course: *Intelligente Softwareagenten (23827)*
 * Institution: University of Rostock
 
@@ -42,5 +41,6 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
 
 In accordance with the [ACM Publications Policies on AI Tools](https://www.acm.org/publications/policies/frequently-asked-questions), we disclose the use of generative AI technologies in this project:
 
-* Generative AI tools (e.g., ChatGPT / Gemini) are utilized for initial brainstorming, drafting project documentation (such as repository setup and README files), and assistance during early prototyping.
-* All generated content and prospective code implementations will be continuously verified, tested, and maintained by the team members.
+- Generative AI tools (ChatGPT / Gemini) were used to generate the initial runnable baseline version of the project (including the initial single-agent prototype and repository structure).
+- Starting from that initial version, the codebase, logic, and architecture have been iteratively adapted, refined, and extended by the team members to meet the specific requirements of this multi-agent project.
+- All AI-generated code and subsequent modifications are continuously reviewed, tested, and verified by the team.
