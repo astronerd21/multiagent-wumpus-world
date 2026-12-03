@@ -79,7 +79,7 @@ class WumpusWorld:
             if 0 <= nx < self.width and 0 <= ny < self.height
         ]
 
-    def get_percept(self, agent_id: str, bump: bool = False) -> Percept:
+    def get_percept(self, agent_id: str, bump: bool = False, grabbed_gold: bool = False) -> Percept:
         state = self.agents[agent_id]
         if not state.alive or state.escaped:
             return Percept()
@@ -97,6 +97,7 @@ class WumpusWorld:
             glitter=glitter,
             bump=bump,
             scream=self._scream_this_step,
+            grabbed_gold=grabbed_gold,
         )
 
     def step(self, actions: Dict[str, Action]) -> Dict[str, Percept]:
@@ -104,6 +105,7 @@ class WumpusWorld:
         self.step_count += 1
         self._scream_this_step = False
         bumps: Dict[str, bool] = {aid: False for aid in self.agents}
+        grabbed: Dict[str, bool] = {aid: False for aid in self.agents}
 
         for agent_id, action in actions.items():
             state = self.agents.get(agent_id)
@@ -138,6 +140,7 @@ class WumpusWorld:
                     self.gold.remove(state.position)
                     state.has_gold = True
                     state.gold_count += 1
+                    grabbed[agent_id] = True
 
             elif action == Action.SHOOT:
                 if state.has_arrow:
@@ -152,7 +155,7 @@ class WumpusWorld:
                         state.score += 1000 * state.gold_count
 
         return {
-            agent_id: self.get_percept(agent_id, bump=bumps[agent_id])
+            agent_id: self.get_percept(agent_id, bump=bumps[agent_id], grabbed_gold=grabbed[agent_id])
             for agent_id in self.agents
         }
 

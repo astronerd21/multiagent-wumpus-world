@@ -35,6 +35,7 @@ class Percept:
     glitter: bool = False
     bump: bool = False
     scream: bool = False
+    grabbed_gold: bool = False
 
 
 @dataclass
