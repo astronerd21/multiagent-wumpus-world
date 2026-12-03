@@ -21,6 +21,7 @@ class WumpusWorld:
     ):
         self.width = width
         self.height = height
+        self.num_gold = num_gold
         self.rng = random.Random(seed)
 
         self.pits: Set[Tuple[int, int]] = set()
@@ -66,9 +67,19 @@ class WumpusWorld:
             self.gold.add(cell)
 
     def register_agent(
-        self, agent_id: str, start_pos: Tuple[int, int] = (0, 0)
+        self,
+        agent_id: str,
+        start_pos: Tuple[int, int] = (0, 0),
+        direction: Direction = Direction.EAST,
     ) -> None:
-        self.agents[agent_id] = AgentState(agent_id=agent_id, position=start_pos)
+        if agent_id in self.agents:
+            raise ValueError(f"Agent ID '{agent_id}' is already registered.")
+        if start_pos != (0, 0):
+            raise ValueError(f"Agents must start at (0, 0), got {start_pos}.")
+
+        self.agents[agent_id] = AgentState(
+            agent_id=agent_id, position=start_pos, direction=direction
+        )
 
     def get_neighbors(self, pos: Tuple[int, int]) -> List[Tuple[int, int]]:
         x, y = pos
@@ -79,7 +90,9 @@ class WumpusWorld:
             if 0 <= nx < self.width and 0 <= ny < self.height
         ]
 
-    def get_percept(self, agent_id: str, bump: bool = False, grabbed_gold: bool = False) -> Percept:
+    def get_percept(
+        self, agent_id: str, bump: bool = False, grabbed_gold: bool = False
+    ) -> Percept:
         state = self.agents[agent_id]
         if not state.alive or state.escaped:
             return Percept()
@@ -101,30 +114,37 @@ class WumpusWorld:
         )
 
     def step(self, actions: Dict[str, Action]) -> Dict[str, Percept]:
-        """Executes one synchronous step for all active agents."""
+        """Executes one synchronous step in 4 deterministic phases."""
         self.step_count += 1
         self._scream_this_step = False
         bumps: Dict[str, bool] = {aid: False for aid in self.agents}
         grabbed: Dict[str, bool] = {aid: False for aid in self.agents}
 
+        active_actions: List[Tuple[str, AgentState, Action]] = []
         for agent_id, action in actions.items():
             state = self.agents.get(agent_id)
-            if not state or not state.alive or state.escaped:
+            if not state or not state.alive or state.escaped or action == Action.NO_OP:
                 continue
+            state.score -= 1  # Standard action cost
+            active_actions.append((agent_id, state, action))
 
-            if action == Action.NO_OP:
-                continue
-
-            # Standard action cost
-            state.score -= 1
-
+        # Phase 1: Turns
+        for _, state, action in active_actions:
             if action == Action.TURN_LEFT:
                 state.direction = state.direction.turn_left()
-
             elif action == Action.TURN_RIGHT:
                 state.direction = state.direction.turn_right()
 
-            elif action == Action.MOVE_FORWARD:
+        # Phase 2: Shots
+        for _, state, action in active_actions:
+            if action == Action.SHOOT and state.has_arrow:
+                state.has_arrow = False
+                state.score -= 10
+                self._resolve_arrow(state.position, state.direction)
+
+        # Phase 3: Movements
+        for agent_id, state, action in active_actions:
+            if action == Action.MOVE_FORWARD:
                 dx, dy = state.direction.value
                 nx, ny = state.position[0] + dx, state.position[1] + dy
                 if 0 <= nx < self.width and 0 <= ny < self.height:
@@ -135,27 +155,28 @@ class WumpusWorld:
                 else:
                     bumps[agent_id] = True
 
-            elif action == Action.GRAB:
-                if state.position in self.gold:
-                    self.gold.remove(state.position)
-                    state.has_gold = True
-                    state.gold_count += 1
-                    grabbed[agent_id] = True
+        # Phase 4: Interactions (GRAB & CLIMB)
+        gold_claimants: Dict[Tuple[int, int], List[str]] = {}
+        for agent_id, state, action in active_actions:
+            if action == Action.GRAB and state.position in self.gold:
+                gold_claimants.setdefault(state.position, []).append(agent_id)
+            elif action == Action.CLIMB and state.position == (0, 0):
+                state.escaped = True
+                if state.has_gold:
+                    state.score += 1000 * state.gold_count
 
-            elif action == Action.SHOOT:
-                if state.has_arrow:
-                    state.has_arrow = False
-                    state.score -= 10
-                    self._resolve_arrow(state.position, state.direction)
-
-            elif action == Action.CLIMB:
-                if state.position == (0, 0):
-                    state.escaped = True
-                    if state.has_gold:
-                        state.score += 1000 * state.gold_count
+        for gold_pos, claimants in gold_claimants.items():
+            winner_id = self.rng.choice(claimants)
+            self.gold.remove(gold_pos)
+            winner_state = self.agents[winner_id]
+            winner_state.has_gold = True
+            winner_state.gold_count += 1
+            grabbed[winner_id] = True
 
         return {
-            agent_id: self.get_percept(agent_id, bump=bumps[agent_id], grabbed_gold=grabbed[agent_id])
+            agent_id: self.get_percept(
+                agent_id, bump=bumps[agent_id], grabbed_gold=grabbed[agent_id]
+            )
             for agent_id in self.agents
         }
 
