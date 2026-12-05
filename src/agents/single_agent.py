@@ -247,40 +247,58 @@ class LogicalSingleAgent(BaseAgent):
                     return action
 
         # 6. Controlled risk fallback before retreating to (0, 0)
-        if self.gold_count < self.target_gold:   
-            risk_candidates = []
-            for cell in self._get_neighbors(self.pos):
-                if cell not in self.visited and cell not in self.confirmed_pits:
-                    risk_candidates.append(cell)
+        if self.gold_count == 0:   # No risky moves after collecting any gold
+            risk_candidates = {}
+            for pos in sorted(self.visited):
+                if pos not in self.safe:
+                    continue
 
-            # Avoid confirmed Wumpus cells
-            for pos in self.stench_positions:
-                candidates = set(self._get_neighbors(pos)) - self.no_wumpus
-                if len(candidates) == 1:
-                    wumpus_cell = candidates.pop()
-                    if wumpus_cell in risk_candidates:
-                        risk_candidates.remove(wumpus_cell)
+                # Find a safe path to the visited cell    
+                path = self._find_path(self.pos, {pos})
+                if path:
+                    for cell in self._get_neighbors(pos):
+                        if (cell not in self.visited
+                            and cell not in self.confirmed_pits
+                            and cell in self.no_wumpus):
 
-            if risk_candidates:
+                            candidate_path = path + [cell]
+
+                            if cell not in risk_candidates:
+                                risk_candidates[cell] = candidate_path
+                            elif len(candidate_path) < len(risk_candidates[cell]):   # Keep the shorter path (optional)
+                                risk_candidates[cell] = candidate_path
+
+            if risk_candidates:   # Calculate pit risk scores for each candidate
                 danger = {}
-                for cell in risk_candidates:   # Count nearby breeze and stench
-                    danger[cell] = 0
-                    for neighbor in self._get_neighbors(cell):
-                        if cell not in self.no_pit and neighbor in self.breeze_positions:
-                            danger[cell] += 1
-                        if cell not in self.no_wumpus and neighbor in self.stench_positions:
-                            danger[cell] += 1
-
-                best_cell = risk_candidates[0]   # Choose the cell with the lowest danger
                 for cell in risk_candidates:
-                    if danger[cell] < danger[best_cell]:
+                    danger[cell] = 0.0
+                    counted_candidates = []
+
+                    for pos in self.breeze_positions:
+                        candidates = set(self._get_neighbors(pos)) - self.no_pit
+
+                        if cell in candidates and not candidates & self.confirmed_pits: 
+                            if candidates not in counted_candidates:    # Avoid counting the same candidate set twice
+                                counted_candidates.append(candidates)
+                                danger[cell] += 1.0 / len(candidates)
+
+                best_cell = None
+                for cell in risk_candidates:
+                    if danger[cell] > 0.5:
+                        continue
+
+                    if best_cell is None or danger[cell] < danger[best_cell]:
                         best_cell = cell
+                    elif danger[cell] == danger[best_cell]:   # prefer the shorter path if danger scores are equal(optional)
+                        if len(risk_candidates[cell]) < len(risk_candidates[best_cell]):
+                            best_cell = cell
                 
-                actions = self._path_to_actions([self.pos, best_cell])
-                self.action_queue.extend(actions)
-                action = self.action_queue.popleft()
-                self.last_action = action
-                return action
+                if best_cell is not None:
+                    actions = self._path_to_actions(risk_candidates[best_cell])
+                    self.action_queue.extend(actions)
+                    action = self.action_queue.popleft()
+                    self.last_action = action
+                    return action
         
         if self.pos == (0, 0):
             self.last_action = Action.CLIMB
