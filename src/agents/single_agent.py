@@ -24,6 +24,8 @@ class LogicalSingleAgent(BaseAgent):
         self.visited: Set[Tuple[int, int]] = {(0, 0)}
         self.safe: Set[Tuple[int, int]] = {(0, 0)}
         self.possible_pits: Set[Tuple[int, int]] = set()
+        self.breeze_positions: Set[Tuple[int, int]] = set()
+        self.confirmed_pits: Set[Tuple[int, int]] = set()
         self.possible_wumpus: Set[Tuple[int, int]] = set()
         self.stench_positions: Set[Tuple[int, int]] = set()
         self.shot_path: List[Tuple[int, int]] = []
@@ -74,9 +76,14 @@ class LogicalSingleAgent(BaseAgent):
                 self.no_pit.add(n)
                 self.possible_pits.discard(n)
         else:
+            self.breeze_positions.add(self.pos)
             for n in neighbors:
                 if n not in self.no_pit:
                     self.possible_pits.add(n)
+        for pos in self.breeze_positions:
+            candidates = set(self._get_neighbors(pos)) - self.no_pit
+            if len(candidates) == 1:
+                self.confirmed_pits.update(candidates)
 
         # Evaluate arrow hit or miss along the ordered shot_path
         killed_cell: Optional[Tuple[int, int]] = None
@@ -239,7 +246,42 @@ class LogicalSingleAgent(BaseAgent):
                     self.last_action = action
                     return action
 
-        # 6. No safe moves left: retreat to (0, 0) and climb out safely
+        # 6. Controlled risk fallback before retreating to (0, 0)
+        if self.gold_count < self.target_gold:   
+            risk_candidates = []
+            for cell in self._get_neighbors(self.pos):
+                if cell not in self.visited and cell not in self.confirmed_pits:
+                    risk_candidates.append(cell)
+
+            # Avoid confirmed Wumpus cells
+            for pos in self.stench_positions:
+                candidates = set(self._get_neighbors(pos)) - self.no_wumpus
+                if len(candidates) == 1:
+                    wumpus_cell = candidates.pop()
+                    if wumpus_cell in risk_candidates:
+                        risk_candidates.remove(wumpus_cell)
+
+            if risk_candidates:
+                danger = {}
+                for cell in risk_candidates:   # Count nearby breeze and stench
+                    danger[cell] = 0
+                    for neighbor in self._get_neighbors(cell):
+                        if cell not in self.no_pit and neighbor in self.breeze_positions:
+                            danger[cell] += 1
+                        if cell not in self.no_wumpus and neighbor in self.stench_positions:
+                            danger[cell] += 1
+
+                best_cell = risk_candidates[0]   # Choose the cell with the lowest danger
+                for cell in risk_candidates:
+                    if danger[cell] < danger[best_cell]:
+                        best_cell = cell
+                
+                actions = self._path_to_actions([self.pos, best_cell])
+                self.action_queue.extend(actions)
+                action = self.action_queue.popleft()
+                self.last_action = action
+                return action
+        
         if self.pos == (0, 0):
             self.last_action = Action.CLIMB
             return Action.CLIMB
