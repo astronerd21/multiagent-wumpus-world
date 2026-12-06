@@ -50,7 +50,7 @@ class LogicalSingleAgent(BaseAgent):
         elif self.last_action == Action.MOVE_FORWARD and not percept.bump:
             dx, dy = self.direction.value
             self.pos = (self.pos[0] + dx, self.pos[1] + dy)
-        elif self.last_action == Action.GRAB and self.last_percept.glitter:
+        elif self.last_action == Action.GRAB and percept.grabbed_gold:
             self.has_gold = True
             self.gold_count += 1
         elif self.last_action == Action.SHOOT:
