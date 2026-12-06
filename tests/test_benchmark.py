@@ -58,6 +58,14 @@ class BenchmarkTests(unittest.TestCase):
         self.assertIn("Full Wins: 1 (100.0%)", report)
         self.assertIn("Safe Retreats: 0 (0.0%)", report)
 
+    def test_gold_count_exceeds_target_is_rejected(self):
+        invalid_result = episode(gold_count=3, target_gold=2)
+
+        with self.assertRaisesRegex(
+            ValueError, "gold_count cannot exceed target_gold"
+        ):
+            self.report([invalid_result])
+
     def test_death_and_escape_on_limit_take_precedence_over_timeout(self):
         report = self.report([
             episode(alive=False, escaped=False, steps=10),
