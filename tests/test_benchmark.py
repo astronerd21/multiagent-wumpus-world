@@ -7,8 +7,13 @@ import main
 
 def episode(**changes):
     result = {
-        "alive": True, "escaped": True, "gold_count": 0, "target_gold": 2,
-        "steps": 5, "max_steps": 10, "score": 0,
+        "alive": True,
+        "escaped": True,
+        "gold_count": 0,
+        "target_gold": 2,
+        "steps": 5,
+        "max_steps": 10,
+        "score": 0,
     }
     result.update(changes)
     return result
@@ -43,14 +48,23 @@ class BenchmarkTests(unittest.TestCase):
             episode(escaped=False, steps=10),
         ]
         report = self.report(results)
-        counts = dict(re.findall(
-            r"^  (Full Wins|Partial Wins|Safe Retreats|Deaths|Timeouts): (\d+)",
-            report, re.MULTILINE,
-        ))
-        self.assertEqual({name: int(value) for name, value in counts.items()}, {
-            "Full Wins": 1, "Partial Wins": 1, "Safe Retreats": 1,
-            "Deaths": 1, "Timeouts": 1,
-        })
+        counts = dict(
+            re.findall(
+                r"^  (Full Wins|Partial Wins|Safe Retreats|Deaths|Timeouts): (\d+)",
+                report,
+                re.MULTILINE,
+            )
+        )
+        self.assertEqual(
+            {name: int(value) for name, value in counts.items()},
+            {
+                "Full Wins": 1,
+                "Partial Wins": 1,
+                "Safe Retreats": 1,
+                "Deaths": 1,
+                "Timeouts": 1,
+            },
+        )
         self.assertEqual(sum(map(int, counts.values())), len(results))
 
     def test_zero_target_is_full_win(self):
@@ -61,16 +75,16 @@ class BenchmarkTests(unittest.TestCase):
     def test_gold_count_exceeds_target_is_rejected(self):
         invalid_result = episode(gold_count=3, target_gold=2)
 
-        with self.assertRaisesRegex(
-            ValueError, "gold_count cannot exceed target_gold"
-        ):
+        with self.assertRaisesRegex(ValueError, "gold_count cannot exceed target_gold"):
             self.report([invalid_result])
 
     def test_death_and_escape_on_limit_take_precedence_over_timeout(self):
-        report = self.report([
-            episode(alive=False, escaped=False, steps=10),
-            episode(gold_count=2, steps=10),
-        ])
+        report = self.report(
+            [
+                episode(alive=False, escaped=False, steps=10),
+                episode(gold_count=2, steps=10),
+            ]
+        )
         self.assertIn("Deaths: 1 (50.0%)", report)
         self.assertIn("Full Wins: 1 (50.0%)", report)
         self.assertIn("Timeouts: 0 (0.0%)", report)
@@ -88,8 +102,13 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_episode_retains_actual_initial_gold_after_collection(self):
         # Five requested pieces are capped by the two available cells.
-        config = {"width": 3, "height": 1, "pit_prob": 0,
-                  "num_wumpuses": 0, "num_gold": 5}
+        config = {
+            "width": 3,
+            "height": 1,
+            "pit_prob": 0,
+            "num_wumpuses": 0,
+            "num_gold": 5,
+        }
         with patch.object(main, "DEFAULT_WORLD_CONFIG", config):
             result = main.run_episode(seed=42, verbose=False)
         self.assertEqual(result["target_gold"], 2)

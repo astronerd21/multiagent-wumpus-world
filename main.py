@@ -25,7 +25,10 @@ def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     target_gold = len(world.gold)
 
     agent = LogicalSingleAgent(
-        agent_id="agent_1", world_width=world.width, world_height=world.height, target_gold=target_gold,
+        agent_id="agent_1",
+        world_width=world.width,
+        world_height=world.height,
+        target_gold=target_gold,
     )
     world.register_agent(agent.agent_id, start_pos=(0, 0))
 
@@ -66,9 +69,10 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
         return "Multi Agent benchmark is not implemented yet."
 
     results = [run_episode(seed=i, verbose=False) for i in range(episodes)]
-    outcomes = {name: 0 for name in (
-        "Full Wins", "Partial Wins", "Safe Retreats", "Deaths", "Timeouts"
-    )}
+    outcomes = {
+        name: 0
+        for name in ("Full Wins", "Partial Wins", "Safe Retreats", "Deaths", "Timeouts")
+    }
     for result in results:
         gold_count = result["gold_count"]
         target_gold = result["target_gold"]
@@ -98,7 +102,10 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
 
     return (
         f"Benchmark ({mode.title()} Agent) over {episodes} episodes:\n"
-        + "".join(f"  {name}: {count} ({count / episodes:.1%})\n" for name, count in outcomes.items())
+        + "".join(
+            f"  {name}: {count} ({count / episodes:.1%})\n"
+            for name, count in outcomes.items()
+        )
         + f"  Average Score:         {avg_score:.2f}\n"
         f"  Average Steps:         {avg_steps:.2f}"
     )
