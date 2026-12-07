@@ -24,6 +24,8 @@ class LogicalSingleAgent(BaseAgent):
         self.visited: Set[Tuple[int, int]] = {(0, 0)}
         self.safe: Set[Tuple[int, int]] = {(0, 0)}
         self.possible_pits: Set[Tuple[int, int]] = set()
+        self.breeze_positions: Set[Tuple[int, int]] = set()
+        self.confirmed_pits: Set[Tuple[int, int]] = set()
         self.possible_wumpus: Set[Tuple[int, int]] = set()
         self.stench_positions: Set[Tuple[int, int]] = set()
         self.shot_path: List[Tuple[int, int]] = []
@@ -74,9 +76,14 @@ class LogicalSingleAgent(BaseAgent):
                 self.no_pit.add(n)
                 self.possible_pits.discard(n)
         else:
+            self.breeze_positions.add(self.pos)
             for n in neighbors:
                 if n not in self.no_pit:
                     self.possible_pits.add(n)
+        for pos in self.breeze_positions:
+            candidates = set(self._get_neighbors(pos)) - self.no_pit
+            if len(candidates) == 1:
+                self.confirmed_pits.update(candidates)
 
         # Evaluate arrow hit or miss along the ordered shot_path
         killed_cell: Optional[Tuple[int, int]] = None
@@ -239,7 +246,60 @@ class LogicalSingleAgent(BaseAgent):
                     self.last_action = action
                     return action
 
-        # 6. No safe moves left: retreat to (0, 0) and climb out safely
+        # 6. Controlled risk fallback before retreating to (0, 0)
+        if self.gold_count == 0:   # No risky moves after collecting any gold
+            risk_candidates = {}
+            for pos in sorted(self.visited):
+                if pos not in self.safe:
+                    continue
+
+                # Find a safe path to the visited cell    
+                path = self._find_path(self.pos, {pos})
+                if path:
+                    for cell in self._get_neighbors(pos):
+                        if (cell not in self.visited
+                            and cell not in self.confirmed_pits
+                            and cell in self.no_wumpus):
+
+                            candidate_path = path + [cell]
+
+                            if cell not in risk_candidates:
+                                risk_candidates[cell] = candidate_path
+                            elif len(candidate_path) < len(risk_candidates[cell]):   # Keep the shorter path (optional)
+                                risk_candidates[cell] = candidate_path
+
+            if risk_candidates:   # Calculate pit risk scores for each candidate
+                danger = {}
+                for cell in risk_candidates:
+                    danger[cell] = 0.0
+                    counted_candidates = []
+
+                    for pos in self.breeze_positions:
+                        candidates = set(self._get_neighbors(pos)) - self.no_pit
+
+                        if cell in candidates and not candidates & self.confirmed_pits: 
+                            if candidates not in counted_candidates:    # Avoid counting the same candidate set twice
+                                counted_candidates.append(candidates)
+                                danger[cell] += 1.0 / len(candidates)
+
+                best_cell = None
+                for cell in risk_candidates:
+                    if danger[cell] > 0.5:
+                        continue
+
+                    if best_cell is None or danger[cell] < danger[best_cell]:
+                        best_cell = cell
+                    elif danger[cell] == danger[best_cell]:   # prefer the shorter path if danger scores are equal(optional)
+                        if len(risk_candidates[cell]) < len(risk_candidates[best_cell]):
+                            best_cell = cell
+                
+                if best_cell is not None:
+                    actions = self._path_to_actions(risk_candidates[best_cell])
+                    self.action_queue.extend(actions)
+                    action = self.action_queue.popleft()
+                    self.last_action = action
+                    return action
+        
         if self.pos == (0, 0):
             self.last_action = Action.CLIMB
             return Action.CLIMB
