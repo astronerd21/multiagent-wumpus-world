@@ -22,9 +22,10 @@ DIRECTION_ARROWS = {
 
 def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
+    target_gold = len(world.gold)
 
     agent = LogicalSingleAgent(
-        agent_id="agent_1", world_width=world.width, world_height=world.height, target_gold=len(world.gold),
+        agent_id="agent_1", world_width=world.width, world_height=world.height, target_gold=target_gold,
     )
     world.register_agent(agent.agent_id, start_pos=(0, 0))
 
@@ -48,29 +49,57 @@ def run_episode(seed: int = 42, verbose: bool = True) -> dict:
     return {
         "seed": seed,
         "steps": world.step_count,
+        "max_steps": world.max_steps,
         "alive": state.alive,
         "has_gold": state.has_gold,
+        "gold_count": state.gold_count,
+        "target_gold": target_gold,
         "escaped": state.escaped,
         "score": state.score,
     }
 
 
 def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
+    if episodes <= 0:
+        raise ValueError("episodes must be greater than zero")
     if mode == "multi":
         return "Multi Agent benchmark is not implemented yet."
 
     results = [run_episode(seed=i, verbose=False) for i in range(episodes)]
-    wins = sum(1 for r in results if r["has_gold"] and r["escaped"])
-    deaths = sum(1 for r in results if not r["alive"])
+    outcomes = {name: 0 for name in (
+        "Full Wins", "Partial Wins", "Safe Retreats", "Deaths", "Timeouts"
+    )}
+    for result in results:
+        gold_count = result["gold_count"]
+        target_gold = result["target_gold"]
+        if gold_count < 0 or target_gold < 0:
+            raise ValueError("gold counts must not be negative")
+        if gold_count > target_gold:
+            raise ValueError("gold_count cannot exceed target_gold")
+
+        # Death takes precedence, including on the final allowed step.
+        if not result["alive"]:
+            outcome = "Deaths"
+        elif result["escaped"]:
+            # With no gold available, escaping completes the full objective.
+            if gold_count == target_gold:
+                outcome = "Full Wins"
+            elif gold_count > 0:
+                outcome = "Partial Wins"
+            else:
+                outcome = "Safe Retreats"
+        elif result["steps"] >= result["max_steps"]:
+            outcome = "Timeouts"
+        else:
+            raise ValueError("episode ended without escape, death, or timeout")
+        outcomes[outcome] += 1
     avg_score = sum(r["score"] for r in results) / episodes
     avg_steps = sum(r["steps"] for r in results) / episodes
 
     return (
         f"Benchmark ({mode.title()} Agent) over {episodes} episodes:\n"
-        f"  Wins (Gold + Escaped): {wins} ({wins / episodes:.1%})\n"
-        f"  Deaths:                {deaths} ({deaths / episodes:.1%})\n"
-        f"  Safe Retreats:         {episodes - wins - deaths} ({(episodes - wins - deaths) / episodes:.1%})\n"
-        f"  Average Score:         {avg_score:.2f}\n"
+        + "".join(f"  {name}: {count} ({count / episodes:.1%})\n" for name, count in outcomes.items())
+        + f"  Average Score:         {avg_score:.2f}\n"
         f"  Average Steps:         {avg_steps:.2f}"
     )
 

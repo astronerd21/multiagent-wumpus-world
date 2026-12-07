@@ -1,0 +1,103 @@
+import re
+import unittest
+from unittest.mock import patch
+
+import main
+
+
+def episode(**changes):
+    result = {
+        "alive": True, "escaped": True, "gold_count": 0, "target_gold": 2,
+        "steps": 5, "max_steps": 10, "score": 0,
+    }
+    result.update(changes)
+    return result
+
+
+class BenchmarkTests(unittest.TestCase):
+    def report(self, results):
+        with patch.object(main, "run_episode", side_effect=results):
+            return main.format_benchmark(len(results))
+
+    def test_each_outcome_independently(self):
+        cases = {
+            "Full Wins": episode(gold_count=2),
+            "Partial Wins": episode(gold_count=1),
+            "Safe Retreats": episode(),
+            "Deaths": episode(alive=False, escaped=False),
+            "Timeouts": episode(escaped=False, steps=10),
+        }
+        for expected, result in cases.items():
+            with self.subTest(outcome=expected):
+                report = self.report([result])
+                for name in cases:
+                    count = 1 if name == expected else 0
+                    self.assertIn(f"{name}: {count} (", report)
+
+    def test_outcomes_are_exclusive_and_exhaustive(self):
+        results = [
+            episode(gold_count=2),
+            episode(gold_count=1),
+            episode(),
+            episode(alive=False, escaped=False),
+            episode(escaped=False, steps=10),
+        ]
+        report = self.report(results)
+        counts = dict(re.findall(
+            r"^  (Full Wins|Partial Wins|Safe Retreats|Deaths|Timeouts): (\d+)",
+            report, re.MULTILINE,
+        ))
+        self.assertEqual({name: int(value) for name, value in counts.items()}, {
+            "Full Wins": 1, "Partial Wins": 1, "Safe Retreats": 1,
+            "Deaths": 1, "Timeouts": 1,
+        })
+        self.assertEqual(sum(map(int, counts.values())), len(results))
+
+    def test_zero_target_is_full_win(self):
+        report = self.report([episode(target_gold=0)])
+        self.assertIn("Full Wins: 1 (100.0%)", report)
+        self.assertIn("Safe Retreats: 0 (0.0%)", report)
+
+    def test_gold_count_exceeds_target_is_rejected(self):
+        invalid_result = episode(gold_count=3, target_gold=2)
+
+        with self.assertRaisesRegex(
+            ValueError, "gold_count cannot exceed target_gold"
+        ):
+            self.report([invalid_result])
+
+    def test_death_and_escape_on_limit_take_precedence_over_timeout(self):
+        report = self.report([
+            episode(alive=False, escaped=False, steps=10),
+            episode(gold_count=2, steps=10),
+        ])
+        self.assertIn("Deaths: 1 (50.0%)", report)
+        self.assertIn("Full Wins: 1 (50.0%)", report)
+        self.assertIn("Timeouts: 0 (0.0%)", report)
+
+    def test_nonpositive_episodes_are_rejected(self):
+        for count in (0, -1):
+            for mode in ("single", "multi"):
+                with self.subTest(count=count, mode=mode):
+                    with self.assertRaisesRegex(ValueError, "greater than zero"):
+                        main.format_benchmark(count, mode)
+
+    def test_unfinished_episode_is_not_a_timeout(self):
+        with self.assertRaisesRegex(ValueError, "without escape, death, or timeout"):
+            self.report([episode(escaped=False, steps=9)])
+
+    def test_episode_retains_actual_initial_gold_after_collection(self):
+        # Five requested pieces are capped by the two available cells.
+        config = {"width": 3, "height": 1, "pit_prob": 0,
+                  "num_wumpuses": 0, "num_gold": 5}
+        with patch.object(main, "DEFAULT_WORLD_CONFIG", config):
+            result = main.run_episode(seed=42, verbose=False)
+        self.assertEqual(result["target_gold"], 2)
+        self.assertEqual(result["gold_count"], 2)
+        self.assertTrue(result["escaped"])
+        self.assertEqual(result["score"], 2000 - result["steps"])
+        self.assertEqual(result["max_steps"], 30)
+
+
+if __name__ == "__main__":
+    unittest.main()
