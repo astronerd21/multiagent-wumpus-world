@@ -201,18 +201,38 @@ class LogicalSingleAgent(BaseAgent):
                 self.last_action = action
                 return action
 
-        # 5. If stuck and wumpus location is narrowed down, shoot if facing it
+        # 5. If stuck and wumpus location is narrowed down, move to a firing position before shooting.
         if self.has_arrow:
-            for pos in self.stench_positions:
+            best_choice: Optional[
+                Tuple[int, Tuple[int, int], List[Tuple[int, int]]]
+            ] = None
+            for pos in sorted(self.stench_positions):
                 candidates = set(self._get_neighbors(pos)) - self.no_wumpus
                 if len(candidates) != 1:
                     continue
-                target = candidates.pop()
-                if target[0] == self.pos[0] or target[1] == self.pos[1]:
-                    break
-            else:
-                target = None
-            if target is not None:
+                candidate_target = next(iter(candidates))
+                firing_positions = {
+                    cell
+                    for cell in self.safe
+                    if cell != candidate_target
+                    and (
+                        cell[0] == candidate_target[0] or cell[1] == candidate_target[1]
+                    )
+                }
+                path = self._find_path(self.pos, firing_positions)
+                if path is not None:
+                    choice = (len(path), candidate_target, path)
+                    if best_choice is None or choice[0] < best_choice[0]:
+                        best_choice = choice
+
+            if best_choice is not None:
+                _, target, firing_path = best_choice
+                if len(firing_path) > 1:
+                    self.action_queue.extend(self._path_to_actions(firing_path))
+                    action = self.action_queue.popleft()
+                    self.last_action = action
+                    return action
+
                 dx = (
                     0
                     if target[0] == self.pos[0]
@@ -228,23 +248,20 @@ class LogicalSingleAgent(BaseAgent):
                     self.shot_path.clear()
                     x = self.pos[0] + dx
                     y = self.pos[1] + dy
-
                     while 0 <= x < self.world_width and 0 <= y < self.world_height:
                         self.shot_path.append((x, y))
                         x += dx
                         y += dy
-
                     self.last_action = Action.SHOOT
                     return Action.SHOOT
 
-                else:
-                    action = (
-                        Action.TURN_LEFT
-                        if self.direction.turn_left() == target_dir
-                        else Action.TURN_RIGHT
-                    )
-                    self.last_action = action
-                    return action
+                action = (
+                    Action.TURN_LEFT
+                    if self.direction.turn_left() == target_dir
+                    else Action.TURN_RIGHT
+                )
+                self.last_action = action
+                return action
 
         # 6. Controlled risk fallback before retreating to (0, 0)
         if self.gold_count == 0:   # No risky moves after collecting any gold
