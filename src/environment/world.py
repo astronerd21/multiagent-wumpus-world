@@ -19,6 +19,17 @@ class WumpusWorld:
         num_gold: int = 1,
         seed: Optional[int] = None,
     ):
+        if width <= 0:
+            raise ValueError(f"width must be greater than 0, got {width}")
+        if height <= 0:
+            raise ValueError(f"height must be greater than 0, got {height}")
+        if not (0 <= pit_prob <= 1):
+            raise ValueError(f"pit_prob must be between 0 and 1, got {pit_prob}")
+        if num_wumpuses < 0:
+            raise ValueError(f"num_wumpuses must be non-negative, got {num_wumpuses}")
+        if num_gold < 0:
+            raise ValueError(f"num_gold must be non-negative, got {num_gold}")
+
         self.width = width
         self.height = height
         self.num_gold = num_gold
@@ -91,7 +102,11 @@ class WumpusWorld:
         ]
 
     def get_percept(
-        self, agent_id: str, bump: bool = False, grabbed_gold: bool = False
+        self,
+        agent_id: str,
+        bump: bool = False,
+        grabbed_gold: bool = False,
+        hit_wumpus: bool = False,
     ) -> Percept:
         state = self.agents[agent_id]
         if not state.alive or state.escaped:
@@ -111,6 +126,7 @@ class WumpusWorld:
             bump=bump,
             scream=self._scream_this_step,
             grabbed_gold=grabbed_gold,
+            hit_wumpus=hit_wumpus,
         )
 
     def step(self, actions: Dict[str, Action]) -> Dict[str, Percept]:
@@ -119,9 +135,10 @@ class WumpusWorld:
         self._scream_this_step = False
         bumps: Dict[str, bool] = {aid: False for aid in self.agents}
         grabbed: Dict[str, bool] = {aid: False for aid in self.agents}
+        hits: Dict[str, bool] = {aid: False for aid in self.agents}
 
         active_actions: List[Tuple[str, AgentState, Action]] = []
-        for agent_id, action in actions.items():
+        for agent_id, action in sorted(actions.items()):
             state = self.agents.get(agent_id)
             if not state or not state.alive or state.escaped or action == Action.NO_OP:
                 continue
@@ -136,11 +153,12 @@ class WumpusWorld:
                 state.direction = state.direction.turn_right()
 
         # Phase 2: Shots
-        for _, state, action in active_actions:
+        for agent_id, state, action in active_actions:
             if action == Action.SHOOT and state.has_arrow:
                 state.has_arrow = False
                 state.score -= 10
-                self._resolve_arrow(state.position, state.direction)
+                if self._resolve_arrow(state.position, state.direction):
+                    hits[agent_id] = True
 
         # Phase 3: Movements
         for agent_id, state, action in active_actions:
@@ -166,7 +184,7 @@ class WumpusWorld:
                     state.score += 1000 * state.gold_count
 
         for gold_pos, claimants in gold_claimants.items():
-            winner_id = self.rng.choice(claimants)
+            winner_id = self.rng.choice(sorted(claimants))
             self.gold.remove(gold_pos)
             winner_state = self.agents[winner_id]
             winner_state.has_gold = True
@@ -175,21 +193,25 @@ class WumpusWorld:
 
         return {
             agent_id: self.get_percept(
-                agent_id, bump=bumps[agent_id], grabbed_gold=grabbed[agent_id]
+                agent_id,
+                bump=bumps[agent_id],
+                grabbed_gold=grabbed[agent_id],
+                hit_wumpus=hits[agent_id],
             )
             for agent_id in self.agents
         }
 
-    def _resolve_arrow(self, start_pos: Tuple[int, int], direction: Direction) -> None:
+    def _resolve_arrow(self, start_pos: Tuple[int, int], direction: Direction) -> bool:
         dx, dy = direction.value
         cx, cy = start_pos[0] + dx, start_pos[1] + dy
         while 0 <= cx < self.width and 0 <= cy < self.height:
             if (cx, cy) in self.wumpuses:
                 self.wumpuses.remove((cx, cy))
                 self._scream_this_step = True
-                break
+                return True
             cx += dx
             cy += dy
+        return False
 
     def is_done(self) -> bool:
         if self.step_count >= self.max_steps:
