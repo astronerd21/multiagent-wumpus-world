@@ -88,23 +88,26 @@ class LogicalSingleAgent(BaseAgent):
         # Evaluate arrow hit or miss along the ordered shot_path
         killed_cell: Optional[Tuple[int, int]] = None
         if self.last_action == Action.SHOOT:
-            if percept.scream:
-                all_stench_neighbors = {
-                    n for s in self.stench_positions for n in self._get_neighbors(s)
-                }
-                for cell in self.shot_path:
-                    if cell not in self.no_wumpus and cell in all_stench_neighbors:
-                        self.no_wumpus.add(cell)
-                        self.possible_wumpus.discard(cell)
-                        killed_cell = cell
-                        break
+            if percept.hit_wumpus:
+                if percept.scream:
+                    all_stench_neighbors = {
+                        n for s in self.stench_positions for n in self._get_neighbors(s)
+                    }
+                    for cell in self.shot_path:
+                        if cell not in self.no_wumpus and cell in all_stench_neighbors:
+                            self.no_wumpus.add(cell)
+                            self.possible_wumpus.discard(cell)
+                            killed_cell = cell
+                            break
+                # If hit_wumpus is True without scream, the Wumpus survived (>1 HP):
+                # keep shot_path out of no_wumpus and retain stench_positions.
             else:
-                for cell in self.shot_path:  # Miss (no scream)
+                for cell in self.shot_path:  # Miss (this agent's arrow did not hit)
                     self.no_wumpus.add(cell)
                     self.possible_wumpus.discard(cell)
 
-        # After a hit, clear old stench records around the killed Wumpus
-        if percept.scream and killed_cell is not None:
+        # After a lethal hit, clear old stench records around the killed Wumpus
+        if percept.hit_wumpus and percept.scream and killed_cell is not None:
             for adj in self._get_neighbors(killed_cell):
                 self.stench_positions.discard(adj)
 
