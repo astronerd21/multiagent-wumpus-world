@@ -117,6 +117,7 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["score"], 2000 - result["steps"])
         self.assertEqual(result["max_steps"], 30)
 
+
 class MultiAgentBenchmarkTests(unittest.TestCase):
     def test_multi_mode_outcomes_and_aggregation(self):
         results = [
@@ -167,6 +168,7 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
             )
         }
         self.assertEqual(len(orders), 4)
-        
+
+
 if __name__ == "__main__":
     unittest.main()

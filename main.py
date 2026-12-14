@@ -188,8 +188,7 @@ def start_gui(seed: int) -> None:
     current_seed = seed
     current_mode = "single"
     agent_visuals = {
-        agent_id: (prefix, color)
-        for agent_id, _, prefix, color in MULTI_AGENT_SPECS
+        agent_id: (prefix, color) for agent_id, _, prefix, color in MULTI_AGENT_SPECS
     }
 
     def create_simulation(sim_seed: int, mode: str = "single"):
