@@ -1,8 +1,11 @@
 import argparse
 import random
+
+from src.agents.base_agent import BaseAgent
+from src.agents.multi_agent import LogicalMultiAgent
+from src.agents.single_agent import LogicalSingleAgent
 from src.environment.models import Direction
 from src.environment.world import WumpusWorld
-from src.agents.single_agent import LogicalSingleAgent
 
 DEFAULT_WORLD_CONFIG = {
     "width": 10,
@@ -13,62 +16,124 @@ DEFAULT_WORLD_CONFIG = {
 }
 
 DIRECTION_ARROWS = {
-    Direction.NORTH: "A^",
-    Direction.EAST: "A>",
-    Direction.SOUTH: "Av",
-    Direction.WEST: "A<",
+    Direction.NORTH: "^",
+    Direction.EAST: ">",
+    Direction.SOUTH: "v",
+    Direction.WEST: "<",
 }
 
+MULTI_AGENT_SPECS = [
+    ("agent_1", Direction.EAST, "1", "#0055D4"),
+    ("agent_2", Direction.NORTH, "2", "#008040"),
+    ("agent_3", Direction.WEST, "3", "#8E24AA"),
+    ("agent_4", Direction.SOUTH, "4", "#C65102"),
+]
 
-def run_episode(seed: int = 42, verbose: bool = True) -> dict:
+
+def _setup_world_and_agents(
+    seed: int, mode: str
+) -> tuple[WumpusWorld, dict[str, BaseAgent], dict[str, object]]:
     world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
     target_gold = len(world.gold)
+    agents: dict[str, BaseAgent] = {}
 
-    agent = LogicalSingleAgent(
-        agent_id="agent_1",
-        world_width=world.width,
-        world_height=world.height,
-        target_gold=target_gold,
-    )
-    world.register_agent(agent.agent_id, start_pos=(0, 0))
+    if mode == "single":
+        agent = LogicalSingleAgent(
+            agent_id="agent_1",
+            world_width=world.width,
+            world_height=world.height,
+            target_gold=target_gold,
+        )
+        world.register_agent(agent.agent_id, start_pos=(0, 0), direction=Direction.EAST)
+        agents[agent.agent_id] = agent
+    elif mode == "multi":
+        for agent_id, direction, _, _ in MULTI_AGENT_SPECS:
+            agent = LogicalMultiAgent(
+                agent_id=agent_id,
+                world_width=world.width,
+                world_height=world.height,
+                target_gold=target_gold,
+                start_pos=(0, 0),
+                direction=direction,
+            )
+            world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
+            agents[agent_id] = agent
+    else:
+        raise ValueError(f"Unsupported mode: {mode!r}")
+
+    percepts = {agent_id: world.get_percept(agent_id) for agent_id in agents}
+    return world, agents, percepts
+
+
+def run_episode(seed: int = 42, verbose: bool = True, mode: str = "single") -> dict:
+    world, agents, percepts = _setup_world_and_agents(seed=seed, mode=mode)
+    target_gold = len(world.gold)
 
     if verbose:
-        print(f"=== Starting Episode (seed={seed}) ===")
+        print(f"=== Starting {mode.title()} Episode (seed={seed}) ===")
         print(world.render_ascii())
 
-    percept = world.get_percept(agent.agent_id)
     while not world.is_done():
-        agent.perceive(percept)
-        action = agent.choose_action()
-        percepts = world.step({agent.agent_id: action})
-        percept = percepts[agent.agent_id]
+        actions = {}
+        for agent_id, agent in agents.items():
+            state = world.agents[agent_id]
+            if not state.alive or state.escaped:
+                continue
+            agent.perceive(percepts[agent_id])
+            actions[agent_id] = agent.choose_action()
+
+        percepts = world.step(actions)
 
         if verbose:
-            print(f"Step {world.step_count}: Percept={percept} -> Action={action.name}")
+            action_summary = ", ".join(
+                f"{aid}={act.name}" for aid, act in actions.items()
+            )
+            print(f"Step {world.step_count}: {action_summary}")
             print(world.render_ascii())
             print("-" * 30)
 
-    state = world.agents[agent.agent_id]
+    if mode == "single":
+        state = world.agents["agent_1"]
+        return {
+            "seed": seed,
+            "steps": world.step_count,
+            "max_steps": world.max_steps,
+            "alive": state.alive,
+            "has_gold": state.has_gold,
+            "gold_count": state.gold_count,
+            "target_gold": target_gold,
+            "escaped": state.escaped,
+            "score": state.score,
+        }
+
+    states = list(world.agents.values())
+    any_alive = any(s.alive for s in states)
+    any_escaped = any(s.escaped for s in states)
+    collected_gold = sum(s.gold_count for s in states if s.escaped and s.has_gold)
+    total_score = sum(s.score for s in states)
+
     return {
         "seed": seed,
         "steps": world.step_count,
         "max_steps": world.max_steps,
-        "alive": state.alive,
-        "has_gold": state.has_gold,
-        "gold_count": state.gold_count,
+        "alive": any_alive,
+        "any_alive": any_alive,
+        "all_dead": not any_alive,
+        "has_gold": collected_gold > 0,
+        "gold_count": collected_gold,
         "target_gold": target_gold,
-        "escaped": state.escaped,
-        "score": state.score,
+        "escaped": any_escaped,
+        "score": total_score,
     }
 
 
 def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
     if episodes <= 0:
         raise ValueError("episodes must be greater than zero")
-    if mode == "multi":
-        return "Multi Agent benchmark is not implemented yet."
+    if mode not in ("single", "multi"):
+        raise ValueError(f"Unsupported mode: {mode!r}")
 
-    results = [run_episode(seed=i, verbose=False) for i in range(episodes)]
+    results = [run_episode(seed=i, verbose=False, mode=mode) for i in range(episodes)]
     outcomes = {
         name: 0
         for name in ("Full Wins", "Partial Wins", "Safe Retreats", "Deaths", "Timeouts")
@@ -81,12 +146,12 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
         if gold_count > target_gold:
             raise ValueError("gold_count cannot exceed target_gold")
 
-        # Death takes precedence, including on the final allowed step.
+        # Death takes precedence only when no agent survived (single: agent died; multi: all died).
         if not result["alive"]:
             outcome = "Deaths"
         elif result["escaped"]:
             # With no gold available, escaping completes the full objective.
-            if gold_count == target_gold:
+            if gold_count >= target_gold:
                 outcome = "Full Wins"
             elif gold_count > 0:
                 outcome = "Partial Wins"
@@ -97,6 +162,7 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
         else:
             raise ValueError("episode ended without escape, death, or timeout")
         outcomes[outcome] += 1
+
     avg_score = sum(r["score"] for r in results) / episodes
     avg_steps = sum(r["steps"] for r in results) / episodes
 
@@ -111,8 +177,8 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
     )
 
 
-def run_benchmark(episodes: int = 500) -> None:
-    print(format_benchmark(episodes))
+def run_benchmark(episodes: int = 500, mode: str = "single") -> None:
+    print(format_benchmark(episodes, mode=mode))
 
 
 def start_gui(seed: int) -> None:
@@ -121,21 +187,18 @@ def start_gui(seed: int) -> None:
 
     current_seed = seed
     current_mode = "single"
+    agent_visuals = {
+        agent_id: (prefix, color) for agent_id, _, prefix, color in MULTI_AGENT_SPECS
+    }
 
     def create_simulation(sim_seed: int, mode: str = "single"):
-        new_world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=sim_seed)
-        new_agent = LogicalSingleAgent(
-            agent_id="agent_1",
-            world_width=new_world.width,
-            world_height=new_world.height,
-            target_gold=len(new_world.gold),
+        new_world, new_agents, new_percepts = _setup_world_and_agents(
+            seed=sim_seed, mode=mode
         )
-        new_world.register_agent(new_agent.agent_id, start_pos=(0, 0))
-        new_percept = new_world.get_percept(new_agent.agent_id)
         new_visited = {state.position for state in new_world.agents.values()}
-        return new_world, new_agent, new_percept, new_visited
+        return new_world, new_agents, new_percepts, new_visited
 
-    world, agent, percept, visited = create_simulation(current_seed, current_mode)
+    world, agents, percepts, visited = create_simulation(current_seed, current_mode)
 
     def get_board_state() -> dict:
         for agent_state in world.agents.values():
@@ -143,14 +206,28 @@ def start_gui(seed: int) -> None:
 
         breeze_tiles = {n for pos in world.pits for n in world.get_neighbors(pos)}
         stench_tiles = {n for pos in world.wumpuses for n in world.get_neighbors(pos)}
-        active_agents = [
-            {
-                "position": s.position,
-                "label": DIRECTION_ARROWS.get(s.direction, "A"),
-            }
-            for s in world.agents.values()
-            if s.alive and not s.escaped
-        ]
+
+        active_agents = []
+        for agent_id, s in world.agents.items():
+            if not s.alive or s.escaped:
+                continue
+            arrow = DIRECTION_ARROWS.get(s.direction, "")
+            if current_mode == "multi":
+                prefix, color = agent_visuals.get(agent_id, ("A", "black"))
+                active_agents.append(
+                    {
+                        "position": s.position,
+                        "label": f"{prefix}{arrow}",
+                        "color": color,
+                    }
+                )
+            else:
+                active_agents.append(
+                    {
+                        "position": s.position,
+                        "label": f"A{arrow}",
+                    }
+                )
 
         return {
             "width": world.width,
@@ -164,38 +241,50 @@ def start_gui(seed: int) -> None:
             "agents": active_agents,
         }
 
-    def start_mode(mode: str):
-        nonlocal current_mode, world, agent, percept, visited
-        current_mode = mode
-        world, agent, percept, visited = create_simulation(current_seed, current_mode)
-        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
-
-    def step_simulation():
-        nonlocal percept
-        if world.is_done():
-            return None
-
-        agent.perceive(percept)
-        action = agent.choose_action()
-        percepts = world.step({agent.agent_id: action})
-        percept = percepts[agent.agent_id]
-        state = world.agents[agent.agent_id]
-
+    def format_status() -> str:
+        total_score = sum(s.score for s in world.agents.values())
         status = (
             f"Seed: {current_seed} | "
             f"Step: {world.step_count} | "
-            f"Score: {state.score}"
+            f"Score: {total_score}"
         )
+        if current_mode == "multi":
+            alive_count = sum(
+                1 for s in world.agents.values() if s.alive and not s.escaped
+            )
+            escaped_count = sum(1 for s in world.agents.values() if s.escaped)
+            status += f" | Active: {alive_count}/4 | Escaped: {escaped_count}"
         if world.is_done():
             status += " (Finished)"
+        return status
 
-        return get_board_state(), status, world.is_done()
+    def start_mode(mode: str):
+        nonlocal current_mode, world, agents, percepts, visited
+        current_mode = mode
+        world, agents, percepts, visited = create_simulation(current_seed, current_mode)
+        return get_board_state(), format_status()
+
+    def step_simulation():
+        nonlocal percepts
+        if world.is_done():
+            return None
+
+        actions = {}
+        for agent_id, agent in agents.items():
+            state = world.agents[agent_id]
+            if not state.alive or state.escaped:
+                continue
+            agent.perceive(percepts[agent_id])
+            actions[agent_id] = agent.choose_action()
+
+        percepts = world.step(actions)
+        return get_board_state(), format_status(), world.is_done()
 
     def reset_simulation():
-        nonlocal current_seed, world, agent, percept, visited
+        nonlocal current_seed, world, agents, percepts, visited
         current_seed = random.randint(0, 999_999)
-        world, agent, percept, visited = create_simulation(current_seed, current_mode)
-        return get_board_state(), f"Seed: {current_seed} | Step: 0 | Score: 0"
+        world, agents, percepts, visited = create_simulation(current_seed, current_mode)
+        return get_board_state(), format_status()
 
     root = ctk.CTk()
     WumpusWorldApp(
@@ -209,9 +298,15 @@ def start_gui(seed: int) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Wumpus World Single-Agent Baseline")
+    parser = argparse.ArgumentParser(description="Wumpus World Simulation")
     parser.add_argument(
         "--benchmark", type=int, default=0, help="Run N headless episodes"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["single", "multi"],
+        default="single",
+        help="Simulation mode for CLI or benchmark (default: single)",
     )
     parser.add_argument(
         "--cli",
@@ -225,9 +320,9 @@ if __name__ == "__main__":
     seed = args.seed if args.seed is not None else random.randint(0, 999_999)
 
     if args.benchmark > 0:
-        run_benchmark(args.benchmark)
+        run_benchmark(args.benchmark, mode=args.mode)
     elif args.cli:
-        res = run_episode(seed=seed, verbose=True)
+        res = run_episode(seed=seed, verbose=True, mode=args.mode)
         print("Result:", res)
     else:
         start_gui(seed=seed)

@@ -100,11 +100,11 @@ class WumpusWorldApp:
 
         ctk.CTkButton(
             container,
-            text="Multi Agent (Coming Soon)",
+            text="Multi Agent",
             width=240,
             height=42,
-            font=("Arial", 14),
-            state="disabled",
+            font=("Arial", 14, "bold"),
+            command=lambda: self._launch_simulation("multi"),
         ).pack(pady=8)
 
         ctk.CTkButton(
@@ -280,23 +280,41 @@ class WumpusWorldApp:
                     x1, y1, x2, y2, fill=color, outline=COLORS["grid_line"]
                 )
 
-        font_size = max(8, int(tile_size * 0.34))
+        # Group agents by cell so co-located agents are rendered properly
+        agents_by_cell: dict[tuple[int, int], list[dict]] = {}
         for agent in state["agents"]:
-            ax, ay = agent["position"]
-            cx = ax * tile_size + tile_size / 2
-            cy = (height - 1 - ay) * tile_size + tile_size / 2
-            default_color = (
-                "white"
-                if ((ax, ay) in state["pits"] or (ax, ay) in state["wumpuses"])
-                else "black"
-            )
-            self.canvas.create_text(
-                cx,
-                cy,
-                text=agent["label"],
-                fill=agent.get("color", default_color),
-                font=("Consolas", font_size, "bold"),
-            )
+            agents_by_cell.setdefault(agent["position"], []).append(agent)
+
+        quadrant_offsets = [(-0.24, -0.22), (0.24, -0.22), (-0.24, 0.22), (0.24, 0.22)]
+
+        for (ax, ay), cell_agents in agents_by_cell.items():
+            base_cx = ax * tile_size + tile_size / 2
+            base_cy = (height - 1 - ay) * tile_size + tile_size / 2
+            is_dark_tile = (ax, ay) in state["pits"] or (ax, ay) in state["wumpuses"]
+
+            if len(cell_agents) == 1:
+                agent = cell_agents[0]
+                font_size = max(8, int(tile_size * 0.34))
+                fill = "white" if is_dark_tile else agent.get("color", "black")
+                self.canvas.create_text(
+                    base_cx,
+                    base_cy,
+                    text=agent["label"],
+                    fill=fill,
+                    font=("Consolas", font_size, "bold"),
+                )
+            else:
+                font_size = max(7, int(tile_size * 0.23))
+                for idx, agent in enumerate(cell_agents[:4]):
+                    ox, oy = quadrant_offsets[idx]
+                    fill = "white" if is_dark_tile else agent.get("color", "black")
+                    self.canvas.create_text(
+                        base_cx + ox * tile_size,
+                        base_cy + oy * tile_size,
+                        text=agent["label"],
+                        fill=fill,
+                        font=("Consolas", font_size, "bold"),
+                    )
 
     def _handle_step(self) -> None:
         result = self.on_step()
