@@ -408,20 +408,22 @@ class WumpusWorldApp:
         controls.pack(pady=8)
 
         self.bench_mode_var = ctk.StringVar(value="Single Agent")
-        ctk.CTkOptionMenu(
+        self.bench_mode_menu = ctk.CTkOptionMenu(
             controls,
             values=["Single Agent", "Multi Agent"],
             variable=self.bench_mode_var,
             width=150,
-        ).pack(side="left", padx=8)
+        )
+        self.bench_mode_menu.pack(side="left", padx=8)
 
         self.bench_episodes_var = ctk.StringVar(value="500")
-        ctk.CTkOptionMenu(
+        self.bench_episodes_menu = ctk.CTkOptionMenu(
             controls,
             values=["100", "250", "500", "1000"],
             variable=self.bench_episodes_var,
             width=110,
-        ).pack(side="left", padx=8)
+        )
+        self.bench_episodes_menu.pack(side="left", padx=8)
 
         self.run_bench_button = ctk.CTkButton(
             controls,
@@ -447,6 +449,8 @@ class WumpusWorldApp:
         episodes = int(self.bench_episodes_var.get())
 
         self.run_bench_button.configure(state="disabled")
+        self.bench_mode_menu.configure(state="disabled")
+        self.bench_episodes_menu.configure(state="disabled")
         self.benchmark_result_label.configure(
             text=f"Running {episodes} episodes ({mode_label})..."
         )
@@ -456,3 +460,5 @@ class WumpusWorldApp:
         report_text = self.on_benchmark(episodes, mode)
         self.benchmark_result_label.configure(text=report_text)
         self.run_bench_button.configure(state="normal")
+        self.bench_mode_menu.configure(state="normal")
+        self.bench_episodes_menu.configure(state="normal")
