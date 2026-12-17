@@ -17,6 +17,7 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
 ### Prerequisites
 
 * Python 3.10 or higher
+* `customtkinter` (`pip install customtkinter`)
 
 ### Installation & Quickstart
 
@@ -24,6 +25,7 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
    ```bash
    git clone https://github.com/astronerd21/multiagent-wumpus-world.git
    cd multiagent-wumpus-world
+   pip install customtkinter
    ```
 
 2. Run the main application (Interactive GUI):
@@ -39,8 +41,10 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
 
 ## AI Disclaimer & Policy Compliance (ACM Policy)
 
-In accordance with the [ACM Publications Policies on AI Tools](https://www.acm.org/publications/policies/frequently-asked-questions), we disclose the use of generative AI technologies in this project:
+In accordance with the [ACM Policy on Authorship](https://www.acm.org/publications/policies/frequently-asked-questions), we transparently disclose the use of generative AI tools during the development of this project:
 
-- Generative AI tools (ChatGPT / Gemini) were used to generate the initial runnable baseline version of the project (including the initial single-agent prototype and repository structure).
-- Starting from that initial version, the codebase, logic, and architecture have been iteratively adapted, refined, and extended by the team members to meet the specific requirements of this multi-agent project.
-- All AI-generated code and subsequent modifications are continuously reviewed, tested, and verified by the team.
+- **Tools Used:** ChatGPT, Gemini, and Claude.
+- **Scope of Assistance:**
+  - **Code & Architecture (ChatGPT, Gemini):** Used to generate the initial runnable baseline (single-agent prototype and repository structure) and to assist with architectural discussions and refactoring.
+  - **Quality Assurance (Claude):** Used to help draft unit tests.
+- **Verification & Responsibility:** All AI-generated code and test cases were manually reviewed, validated, adapted, and extended by the team. Final architectural decisions, implementations, and academic responsibility rest solely with the listed human authors.

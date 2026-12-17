@@ -37,7 +37,7 @@ class BenchmarkTests(unittest.TestCase):
                 report = self.report([result])
                 for name in cases:
                     count = 1 if name == expected else 0
-                    self.assertIn(f"{name}: {count} (", report)
+                    self.assertRegex(report, rf"{re.escape(name)}:\s+{count}\s+\(")
 
     def test_outcomes_are_exclusive_and_exhaustive(self):
         results = [
@@ -50,7 +50,7 @@ class BenchmarkTests(unittest.TestCase):
         report = self.report(results)
         counts = dict(
             re.findall(
-                r"^  (Full Wins|Partial Wins|Safe Retreats|Deaths|Timeouts): (\d+)",
+                r"^  (Full Wins|Partial Wins|Safe Retreats|Deaths|Timeouts):\s+(\d+)",
                 report,
                 re.MULTILINE,
             )
@@ -69,8 +69,13 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_zero_target_is_full_win(self):
         report = self.report([episode(target_gold=0)])
-        self.assertIn("Full Wins: 1 (100.0%)", report)
-        self.assertIn("Safe Retreats: 0 (0.0%)", report)
+        self.assertRegex(report, r"Full Wins:\s+1\s+\(100\.0%\)")
+        self.assertRegex(report, r"Safe Retreats:\s+0\s+\(0\.0%\)")
+
+    def test_report_lines_are_right_aligned(self):
+        report = self.report([episode(gold_count=2, score=1950, steps=12)])
+        metric_lines = report.splitlines()[1:]
+        self.assertEqual(len({len(line) for line in metric_lines}), 1)
 
     def test_gold_count_exceeds_target_is_rejected(self):
         invalid_result = episode(gold_count=3, target_gold=2)
@@ -85,9 +90,9 @@ class BenchmarkTests(unittest.TestCase):
                 episode(gold_count=2, steps=10),
             ]
         )
-        self.assertIn("Deaths: 1 (50.0%)", report)
-        self.assertIn("Full Wins: 1 (50.0%)", report)
-        self.assertIn("Timeouts: 0 (0.0%)", report)
+        self.assertRegex(report, r"Deaths:\s+1\s+\(50\.0%\)")
+        self.assertRegex(report, r"Full Wins:\s+1\s+\(50\.0%\)")
+        self.assertRegex(report, r"Timeouts:\s+0\s+\(0\.0%\)")
 
     def test_nonpositive_episodes_are_rejected(self):
         for count in (0, -1):
@@ -141,7 +146,7 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
             "Deaths",
             "Timeouts",
         ):
-            self.assertIn(f"{name}: 1 (20.0%)", report)
+            self.assertRegex(report, rf"{re.escape(name)}:\s+1\s+\(20\.0%\)")
 
     def test_multi_episode_runs_four_distinct_agents(self):
         from src.agents.multi_agent import LogicalMultiAgent

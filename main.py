@@ -166,15 +166,17 @@ def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
     avg_score = sum(r["score"] for r in results) / episodes
     avg_steps = sum(r["steps"] for r in results) / episodes
 
-    return (
-        f"Benchmark ({mode.title()} Agent) over {episodes} episodes:\n"
-        + "".join(
-            f"  {name}: {count} ({count / episodes:.1%})\n"
-            for name, count in outcomes.items()
-        )
-        + f"  Average Score:         {avg_score:.2f}\n"
-        f"  Average Steps:         {avg_steps:.2f}"
-    )
+    count_w = max(len(str(episodes)), 4)
+    right_col_w = count_w + 9
+
+    lines = [f"Benchmark ({mode.title()} Agent) over {episodes} episodes:"]
+    for name, count in outcomes.items():
+        label = f"{name}:"
+        pct = f"({count / episodes:.1%})"
+        lines.append(f"  {label:<16}{count:>{count_w}} {pct:>8}")
+    lines.append(f"  {'Average Score:':<16}{avg_score:>{right_col_w}.2f}")
+    lines.append(f"  {'Average Steps:':<16}{avg_steps:>{right_col_w}.2f}")
+    return "\n".join(lines)
 
 
 def run_benchmark(episodes: int = 500, mode: str = "single") -> None:
