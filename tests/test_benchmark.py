@@ -144,7 +144,6 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
             self.assertIn(f"{name}: 1 (20.0%)", report)
 
     def test_multi_episode_runs_four_distinct_agents(self):
-        from src.agents.multi_agent import LogicalMultiAgent
         from src.environment.models import Direction
 
         res = main.run_episode(seed=42, verbose=False, mode="multi")
@@ -152,22 +151,15 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
         self.assertIn("all_dead", res)
         self.assertEqual(res["alive"], not res["all_dead"])
 
-        orders = {
-            tuple(
-                LogicalMultiAgent(
-                    agent_id=f"agent_{i}",
-                    world_width=10,
-                    world_height=10,
-                    target_gold=2,
-                    direction=d,
-                )._get_neighbors((2, 2))
-            )
-            for i, d in enumerate(
-                [Direction.EAST, Direction.NORTH, Direction.WEST, Direction.SOUTH],
-                start=1,
-            )
-        }
+        world, agents, _ = main._setup_world_and_agents(seed=42, mode="multi")
+        orders = {tuple(a._get_neighbors((2, 2))) for a in agents.values()}
         self.assertEqual(len(orders), 4)
+
+        # Spawn directions point into the board and match the agents' beliefs.
+        for agent_id, agent in agents.items():
+            with self.subTest(agent=agent_id):
+                self.assertEqual(agent.direction, world.agents[agent_id].direction)
+                self.assertIn(agent.direction, (Direction.EAST, Direction.NORTH))
 
 
 if __name__ == "__main__":

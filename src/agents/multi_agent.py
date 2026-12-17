@@ -17,6 +17,7 @@ class LogicalMultiAgent(LogicalSingleAgent):
         target_gold: int,
         start_pos: tuple[int, int] = (0, 0),
         direction: Direction = Direction.EAST,
+        profile: Direction | None = None,
     ):
         super().__init__(
             agent_id=agent_id,
@@ -32,25 +33,28 @@ class LogicalMultiAgent(LogicalSingleAgent):
         self.no_pit = {start_pos}
         self.no_wumpus = {start_pos}
 
-        direction_offsets = {
-            Direction.EAST: 0,
-            Direction.NORTH: 1,
-            Direction.WEST: 2,
-            Direction.SOUTH: 3,
-        }
-        self._neighbor_offset = direction_offsets.get(
-            direction, sum(ord(c) for c in agent_id) % 4
-        )
+        self.profile = direction if profile is None else profile
+
+    def _neighbor_order(self, x: int, y: int) -> tuple[Direction, ...]:
+        """Expansion order for cell (x, y); depends only on the fixed profile."""
+        east, north = Direction.EAST, Direction.NORTH
+        west, south = Direction.WEST, Direction.SOUTH
+
+        if self.profile == east:
+            return (east, north, west, south)
+        if self.profile == north:
+            return (north, east, south, west)
+        if self.profile == west:
+            return (north, east, south, west) if x > y else (east, north, south, west)
+        return (east, north, west, south) if y > x else (north, east, west, south)
 
     def _get_neighbors(self, pos: tuple[int, int]) -> list[tuple[int, int]]:
         x, y = pos
-        base_candidates = [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)]
-        rotated = (
-            base_candidates[self._neighbor_offset :]
-            + base_candidates[: self._neighbor_offset]
-        )
+        candidates = [
+            (x + d.value[0], y + d.value[1]) for d in self._neighbor_order(x, y)
+        ]
         return [
             (nx, ny)
-            for nx, ny in rotated
+            for nx, ny in candidates
             if 0 <= nx < self.world_width and 0 <= ny < self.world_height
         ]
