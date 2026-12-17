@@ -22,11 +22,13 @@ DIRECTION_ARROWS = {
     Direction.WEST: "<",
 }
 
+# (agent_id, exploration profile, spawn direction, GUI label, GUI color)
+# All agents spawn facing into the board so no turns are wasted on the walls.
 MULTI_AGENT_SPECS = [
-    ("agent_1", Direction.EAST, "1", "#0055D4"),
-    ("agent_2", Direction.NORTH, "2", "#008040"),
-    ("agent_3", Direction.WEST, "3", "#8E24AA"),
-    ("agent_4", Direction.SOUTH, "4", "#C65102"),
+    ("agent_1", Direction.EAST, Direction.EAST, "1", "#0055D4"),
+    ("agent_2", Direction.NORTH, Direction.NORTH, "2", "#008040"),
+    ("agent_3", Direction.WEST, Direction.EAST, "3", "#8E24AA"),
+    ("agent_4", Direction.SOUTH, Direction.NORTH, "4", "#C65102"),
 ]
 
 
@@ -47,7 +49,7 @@ def _setup_world_and_agents(
         world.register_agent(agent.agent_id, start_pos=(0, 0), direction=Direction.EAST)
         agents[agent.agent_id] = agent
     elif mode == "multi":
-        for agent_id, direction, _, _ in MULTI_AGENT_SPECS:
+        for agent_id, profile, direction, _, _ in MULTI_AGENT_SPECS:
             agent = LogicalMultiAgent(
                 agent_id=agent_id,
                 world_width=world.width,
@@ -55,6 +57,7 @@ def _setup_world_and_agents(
                 target_gold=target_gold,
                 start_pos=(0, 0),
                 direction=direction,
+                profile=profile,
             )
             world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
             agents[agent_id] = agent
@@ -190,7 +193,7 @@ def start_gui(seed: int) -> None:
     current_seed = seed
     current_mode = "single"
     agent_visuals = {
-        agent_id: (prefix, color) for agent_id, _, prefix, color in MULTI_AGENT_SPECS
+        agent_id: (prefix, color) for agent_id, _, _, prefix, color in MULTI_AGENT_SPECS
     }
 
     def create_simulation(sim_seed: int, mode: str = "single"):

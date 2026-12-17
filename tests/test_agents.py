@@ -1,5 +1,6 @@
 import unittest
 
+import main
 from src.agents.multi_agent import LogicalMultiAgent
 from src.agents.single_agent import LogicalSingleAgent
 from src.environment.models import Action, Direction, Percept
@@ -410,12 +411,14 @@ class FiringPositionTests(unittest.TestCase):
 
 
 class AntiCloningTests(unittest.TestCase):
-    ORIGIN = (2, 2)
+    E, N, W, S = Direction.EAST, Direction.NORTH, Direction.WEST, Direction.SOUTH
+    # Expected direction order per profile: below (x > y), on and above the diagonal.
+    CELLS = {"below": (3, 1), "diagonal": (2, 2), "above": (1, 3)}
     EXPECTED = {
-        Direction.EAST: [(3, 2), (2, 3), (1, 2), (2, 1)],
-        Direction.NORTH: [(2, 3), (1, 2), (2, 1), (3, 2)],
-        Direction.WEST: [(1, 2), (2, 1), (3, 2), (2, 3)],
-        Direction.SOUTH: [(2, 1), (3, 2), (2, 3), (1, 2)],
+        E: {"below": (E, N, W, S), "diagonal": (E, N, W, S), "above": (E, N, W, S)},
+        N: {"below": (N, E, S, W), "diagonal": (N, E, S, W), "above": (N, E, S, W)},
+        W: {"below": (N, E, S, W), "diagonal": (E, N, S, W), "above": (E, N, S, W)},
+        S: {"below": (N, E, W, S), "diagonal": (N, E, W, S), "above": (E, N, W, S)},
     }
 
     def agents(self, **kw):
@@ -424,19 +427,52 @@ class AntiCloningTests(unittest.TestCase):
             for d in Direction
         }
 
-    def test_neighbor_order_per_start_direction(self):
-        for d, agent in self.agents().items():
-            with self.subTest(direction=d):
-                self.assertEqual(agent._get_neighbors(self.ORIGIN), self.EXPECTED[d])
+    def test_neighbor_order_per_profile(self):
+        for profile, agent in self.agents().items():
+            for region, (x, y) in self.CELLS.items():
+                with self.subTest(profile=profile, region=region):
+                    expected = [
+                        (x + d.value[0], y + d.value[1])
+                        for d in self.EXPECTED[profile][region]
+                    ]
+                    self.assertEqual(agent._get_neighbors((x, y)), expected)
 
-    def test_four_directions_give_four_distinct_orders_but_same_set(self):
-        orders = {tuple(a._get_neighbors(self.ORIGIN)) for a in self.agents().values()}
+    def test_four_profiles_give_four_distinct_orders_but_same_set(self):
+        orders = {tuple(a._get_neighbors((2, 2))) for a in self.agents().values()}
         self.assertEqual(len(orders), 4)
         self.assertEqual(len({frozenset(o) for o in orders}), 1)
 
-    def test_first_neighbor_differs_between_agents(self):
-        firsts = {a._get_neighbors(self.ORIGIN)[0] for a in self.agents().values()}
-        self.assertEqual(len(firsts), 4)
+    def test_first_neighbor_is_balanced_two_against_two(self):
+        for cell in [(0, 0), (2, 2)]:
+            with self.subTest(cell=cell):
+                x, y = cell
+                firsts = [a._get_neighbors(cell)[0] for a in self.agents().values()]
+                self.assertEqual(firsts.count((x + 1, y)), 2)
+                self.assertEqual(firsts.count((x, y + 1)), 2)
+
+    def test_profile_is_independent_of_spawn_direction(self):
+        agent = LogicalMultiAgent(
+            "a", 10, 10, 1, direction=Direction.EAST, profile=Direction.WEST
+        )
+        self.assertEqual(agent.direction, Direction.EAST)
+        self.assertEqual(agent._get_neighbors((3, 1))[0], (3, 2))  # north first
+
+    def test_single_agent_order_is_unchanged(self):
+        a = make_agent(width=10, height=10)
+        self.assertEqual(a._get_neighbors((2, 2)), [(3, 2), (1, 2), (2, 3), (2, 1)])
+
+    def test_default_spawn_moves_immediately_and_splits_two_against_two(self):
+        targets = []
+        for agent_id, profile, direction, _, _ in main.MULTI_AGENT_SPECS:
+            with self.subTest(agent=agent_id):
+                agent = LogicalMultiAgent(
+                    agent_id, 10, 10, 2, direction=direction, profile=profile
+                )
+                observe(agent, Percept())
+                self.assertEqual(agent.choose_action(), MOVE)
+                observe(agent, Percept(), last_action=MOVE)
+                targets.append(agent.pos)
+        self.assertEqual(sorted(targets), [(0, 1), (0, 1), (1, 0), (1, 0)])
 
     def test_neighbors_stay_on_the_board(self):
         for d in Direction:
@@ -477,10 +513,7 @@ class AntiCloningTests(unittest.TestCase):
             observe(agent, Percept())
             self.assertIn(agent.choose_action(), TURNS)
 
-    def test_neighbor_order_depends_on_direction_not_on_agent_id(self):
-        # Documents current behaviour: the id-based fallback in
-        # LogicalMultiAgent.__init__ is unreachable because every Direction
-        # has an explicit offset, so ids alone do not diversify agents.
+    def test_neighbor_order_depends_on_profile_not_on_agent_id(self):
         a = make_multi_agent(
             direction=Direction.EAST, agent_id="agent_1", width=10, height=10
         )
@@ -556,19 +589,15 @@ def _run_default_episode(seed, multi):
     )
     target = len(world.gold)
     agents = {}
-    specs = (
-        [("agent_1", Direction.EAST), ("agent_2", Direction.NORTH),
-         ("agent_3", Direction.WEST), ("agent_4", Direction.SOUTH)]
-        if multi
-        else [("agent_1", Direction.EAST)]
-    )  # fmt: skip
-    for agent_id, direction in specs:
+    if not multi:
+        world.register_agent("agent_1", direction=Direction.EAST)
+        agents["agent_1"] = LogicalSingleAgent("agent_1", 10, 10, target)
+        return world, agents
+    for agent_id, profile, direction, _, _ in main.MULTI_AGENT_SPECS:
         world.register_agent(agent_id, direction=direction)
-        cls = LogicalMultiAgent if multi else LogicalSingleAgent
-        if multi:
-            agents[agent_id] = cls(agent_id, 10, 10, target, direction=direction)
-        else:
-            agents[agent_id] = cls(agent_id, 10, 10, target)
+        agents[agent_id] = LogicalMultiAgent(
+            agent_id, 10, 10, target, direction=direction, profile=profile
+        )
     return world, agents
 
 
