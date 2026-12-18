@@ -41,6 +41,8 @@ class ConstructionTests(unittest.TestCase):
             {"pit_prob": 1.01},
             {"num_wumpuses": -1},
             {"num_gold": -1},
+            {"wumpus_hp": 0},
+            {"wumpus_hp": -1},
         ]
         for kwargs in invalid_configs:
             with self.subTest(kwargs=kwargs):
@@ -116,6 +118,19 @@ class ConstructionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.register_agent("a2", start_pos=(1, 1))  # not the start cell
         self.assertEqual(set(w.agents), {"a1"})
+
+    def test_default_world_rules(self):
+        world = WumpusWorld()
+        self.assertEqual(world.wumpus_hp, 1)
+        self.assertFalse(world.allow_arrow_resupply)
+
+    def test_multi_agent_world_rules(self):
+        world = WumpusWorld(
+            wumpus_hp=2,
+            allow_arrow_resupply=True,
+        )
+        self.assertEqual(world.wumpus_hp, 2)
+        self.assertTrue(world.allow_arrow_resupply)
 
 
 class NeighborAndPerceptTests(unittest.TestCase):
