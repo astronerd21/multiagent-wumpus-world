@@ -17,9 +17,26 @@ COLORS = {
     "breeze_stench": "#D8B4FE",
 }
 
+DEFAULT_VARIANT_LABELS = {
+    "none": "None (A)",
+    "comm": "Comm (B)",
+    "cnp": "CNP (C)",
+    "planning": "Planning (D)",
+}
+
 
 class WumpusWorldApp:
-    def __init__(self, root: ctk.CTk, on_start_mode, on_step, on_reset, on_benchmark):
+    def __init__(
+        self,
+        root: ctk.CTk,
+        on_start_mode,
+        on_step,
+        on_reset,
+        on_benchmark,
+        available_variants: tuple[str, ...] = ("none",),
+        variant_labels: dict[str, str] | None = None,
+        initial_variant: str = "none",
+    ):
         self.root = root
         self.root.title("Multiagent Wumpus World")
         self.root.resizable(False, False)
@@ -28,6 +45,21 @@ class WumpusWorldApp:
         self.on_step = on_step
         self.on_reset = on_reset
         self.on_benchmark = on_benchmark
+
+        self.available_variants = available_variants
+        self.variant_labels = variant_labels or DEFAULT_VARIANT_LABELS
+        self._label_to_variant = {
+            self.variant_labels.get(v, v): v for v in self.available_variants
+        }
+        self.variant_display_values = list(self._label_to_variant.keys())
+        default_variant = (
+            initial_variant
+            if initial_variant in self.available_variants
+            else self.available_variants[0]
+        )
+        default_label = self.variant_labels.get(default_variant, default_variant)
+        self.menu_variant_var = ctk.StringVar(value=default_label)
+        self.bench_variant_var = ctk.StringVar(value=default_label)
 
         self.auto_running = False
         self._auto_step_id: str | None = None
@@ -102,7 +134,7 @@ class WumpusWorldApp:
             width=240,
             height=42,
             font=("Arial", 14, "bold"),
-            command=lambda: self._launch_simulation("single"),
+            command=lambda: self._launch_simulation("single", "none"),
         ).pack(pady=8)
 
         ctk.CTkButton(
@@ -111,8 +143,29 @@ class WumpusWorldApp:
             width=240,
             height=42,
             font=("Arial", 14, "bold"),
-            command=lambda: self._launch_simulation("multi"),
-        ).pack(pady=8)
+            command=lambda: self._launch_simulation(
+                "multi", self._label_to_variant[self.menu_variant_var.get()]
+            ),
+        ).pack(pady=(8, 4))
+
+        variant_row = ctk.CTkFrame(container, fg_color="transparent")
+        variant_row.pack(pady=(0, 8))
+
+        ctk.CTkLabel(
+            variant_row,
+            text="Variant:",
+            font=("Arial", 12),
+            text_color="#5C6370",
+        ).pack(side="left", padx=(0, 6))
+
+        self.menu_variant_menu = ctk.CTkOptionMenu(
+            variant_row,
+            values=self.variant_display_values,
+            variable=self.menu_variant_var,
+            width=165,
+            height=28,
+        )
+        self.menu_variant_menu.pack(side="left")
 
         ctk.CTkButton(
             container,
@@ -124,6 +177,14 @@ class WumpusWorldApp:
             hover_color="#205C5A",
             command=lambda: self._show_frame(self.benchmark_frame),
         ).pack(pady=8)
+
+        self.menu_error_label = ctk.CTkLabel(
+            container,
+            text="",
+            font=("Arial", 11),
+            text_color="#B91C1C",
+        )
+        self.menu_error_label.pack(pady=(6, 0))
 
     def _build_simulation(self) -> None:
         top_bar = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
@@ -142,7 +203,7 @@ class WumpusWorldApp:
         self.sim_title = ctk.CTkLabel(
             top_bar, text="Single Agent Mode", font=("Arial", 14, "bold")
         )
-        self.sim_title.pack(side="left", padx=105)
+        self.sim_title.pack(side="left", expand=True, padx=16)
 
         self.center_frame = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
         self.center_frame.pack(padx=20, pady=5)
@@ -234,12 +295,20 @@ class WumpusWorldApp:
         )
         self.fog_switch.pack(anchor="w", pady=(16, 0))
 
-    def _launch_simulation(self, mode: str) -> None:
-        board_state, status_text = self.on_start_mode(mode)
+    def _launch_simulation(self, mode: str, variant: str = "none") -> None:
+        try:
+            board_state, status_text = self.on_start_mode(mode, variant)
+        except (ValueError, NotImplementedError) as exc:
+            self.menu_error_label.configure(text=str(exc))
+            return
+
+        self.menu_error_label.configure(text="")
         self.current_state = board_state
-        self.sim_title.configure(
-            text="Single Agent Mode" if mode == "single" else "Multi Agent Mode"
-        )
+        if mode == "single":
+            self.sim_title.configure(text="Single Agent Mode")
+        else:
+            label = self.variant_labels.get(variant, variant)
+            self.sim_title.configure(text=f"Multi Agent Mode ({label})")
         self.status_label.configure(text=status_text)
         self.step_button.configure(state="normal")
         self.auto_button.configure(state="normal", text="Auto Run [Enter]")
@@ -262,7 +331,7 @@ class WumpusWorldApp:
             for y in range(height):
                 cell = (x, y)
                 x1 = x * tile_size
-                y1 = (height - 1 - y) * tile_size  # (0,0) is bottom-left
+                y1 = (height - 1 - y) * tile_size  # (0, 0) is bottom-left
                 x2 = x1 + tile_size
                 y2 = y1 + tile_size
 
@@ -413,63 +482,93 @@ class WumpusWorldApp:
             container,
             text="Simulation Benchmark",
             font=("Arial", 20, "bold"),
-        ).pack(pady=(0, 16))
+        ).pack(pady=(0, 12))
 
         controls = ctk.CTkFrame(container, fg_color="transparent")
-        controls.pack(pady=8)
+        controls.pack(pady=6)
 
         self.bench_mode_var = ctk.StringVar(value="Single Agent")
         self.bench_mode_menu = ctk.CTkOptionMenu(
             controls,
             values=["Single Agent", "Multi Agent"],
             variable=self.bench_mode_var,
-            width=150,
+            width=130,
+            command=self._on_bench_mode_change,
         )
-        self.bench_mode_menu.pack(side="left", padx=8)
+        self.bench_mode_menu.pack(side="left", padx=6)
+
+        self.bench_variant_menu = ctk.CTkOptionMenu(
+            controls,
+            values=self.variant_display_values,
+            variable=self.bench_variant_var,
+            width=135,
+            state="disabled",
+        )
+        self.bench_variant_menu.pack(side="left", padx=6)
 
         self.bench_episodes_var = ctk.StringVar(value="500")
         self.bench_episodes_menu = ctk.CTkOptionMenu(
             controls,
             values=["100", "250", "500", "1000"],
             variable=self.bench_episodes_var,
-            width=110,
+            width=95,
         )
-        self.bench_episodes_menu.pack(side="left", padx=8)
+        self.bench_episodes_menu.pack(side="left", padx=6)
 
         self.run_bench_button = ctk.CTkButton(
             controls,
             text="Run Benchmark",
             fg_color="#2B7A78",
             hover_color="#205C5A",
-            width=140,
+            width=130,
             command=self._start_benchmark,
         )
-        self.run_bench_button.pack(side="left", padx=8)
+        self.run_bench_button.pack(side="left", padx=6)
 
         self.benchmark_result_label = ctk.CTkLabel(
             container,
-            text="Select mode and episode count, then click 'Run Benchmark'.",
-            font=("Consolas", 13),
+            text="Select mode, variant, and episode count, then click 'Run Benchmark'.",
+            font=("Consolas", 11),
             justify="left",
         )
-        self.benchmark_result_label.pack(pady=(20, 0))
+        self.benchmark_result_label.pack(pady=(16, 0))
+
+    def _on_bench_mode_change(self, mode_label: str) -> None:
+        if mode_label == "Single Agent":
+            none_label = self.variant_labels.get("none", "none")
+            self.bench_variant_var.set(none_label)
+            self.bench_variant_menu.configure(state="disabled")
+        else:
+            self.bench_variant_menu.configure(state="normal")
 
     def _start_benchmark(self) -> None:
         mode_label = self.bench_mode_var.get()
         mode = "single" if mode_label == "Single Agent" else "multi"
+        variant = (
+            "none"
+            if mode == "single"
+            else self._label_to_variant[self.bench_variant_var.get()]
+        )
         episodes = int(self.bench_episodes_var.get())
 
         self.run_bench_button.configure(state="disabled")
         self.bench_mode_menu.configure(state="disabled")
+        self.bench_variant_menu.configure(state="disabled")
         self.bench_episodes_menu.configure(state="disabled")
         self.benchmark_result_label.configure(
-            text=f"Running {episodes} episodes ({mode_label})..."
+            text=f"Running {episodes} episodes ({mode_label}, variant={variant})..."
         )
-        self.root.after(50, lambda: self._execute_benchmark(episodes, mode))
+        self.root.after(50, lambda: self._execute_benchmark(episodes, mode, variant))
 
-    def _execute_benchmark(self, episodes: int, mode: str) -> None:
-        report_text = self.on_benchmark(episodes, mode)
+    def _execute_benchmark(self, episodes: int, mode: str, variant: str) -> None:
+        try:
+            report_text = self.on_benchmark(episodes, mode, variant)
+        except (ValueError, NotImplementedError) as exc:
+            report_text = str(exc)
         self.benchmark_result_label.configure(text=report_text)
         self.run_bench_button.configure(state="normal")
         self.bench_mode_menu.configure(state="normal")
+        self.bench_variant_menu.configure(
+            state="normal" if mode == "multi" else "disabled"
+        )
         self.bench_episodes_menu.configure(state="normal")
