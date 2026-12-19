@@ -4,7 +4,7 @@ import random
 from src.agents.base_agent import BaseAgent
 from src.agents.multi_agent import LogicalMultiAgent
 from src.agents.single_agent import LogicalSingleAgent
-from src.environment.models import Direction
+from src.environment.models import Action, Direction
 from src.environment.world import WumpusWorld
 
 BASE_WORLD_CONFIG = {
@@ -27,6 +27,16 @@ MULTI_WORLD_CONFIG = {
     "allow_arrow_resupply": True,
 }
 
+VALID_VARIANTS = ("none", "comm", "cnp", "planning")
+IMPLEMENTED_VARIANTS = ("none",)
+
+VARIANT_LABELS = {
+    "none": "None (A)",
+    "comm": "Comm (B)",
+    "cnp": "CNP (C)",
+    "planning": "Planning (D)",
+}
+
 DIRECTION_ARROWS = {
     Direction.NORTH: "^",
     Direction.EAST: ">",
@@ -44,15 +54,26 @@ MULTI_AGENT_SPECS = [
 ]
 
 
+def _validate_mode_and_variant(mode: str, variant: str) -> None:
+    if mode not in ("single", "multi"):
+        raise ValueError(f"Unsupported mode: {mode!r}")
+    if variant not in VALID_VARIANTS:
+        valid_str = ", ".join(VALID_VARIANTS)
+        raise ValueError(f"Unknown variant: {variant!r}. Expected one of: {valid_str}.")
+    if mode == "single" and variant != "none":
+        raise ValueError(
+            f"Variant {variant!r} is only supported in multi-agent mode "
+            f"(got mode='single')."
+        )
+    if variant not in IMPLEMENTED_VARIANTS:
+        raise NotImplementedError(f"Variant {variant!r} is not implemented yet.")
+
+
 def _setup_world_and_agents(
-    seed: int, mode: str
+    seed: int, mode: str, variant: str = "none"
 ) -> tuple[WumpusWorld, dict[str, BaseAgent], dict[str, object]]:
-    if mode == "single":
-        config = SINGLE_WORLD_CONFIG
-    elif mode == "multi":
-        config = MULTI_WORLD_CONFIG
-    else:
-        raise ValueError(f"Unknown mode: {mode}")
+    _validate_mode_and_variant(mode, variant)
+    config = SINGLE_WORLD_CONFIG if mode == "single" else MULTI_WORLD_CONFIG
     world = WumpusWorld(**config, seed=seed)
     target_gold = len(world.gold)
     agents: dict[str, BaseAgent] = {}
@@ -66,7 +87,7 @@ def _setup_world_and_agents(
         )
         world.register_agent(agent.agent_id, start_pos=(0, 0), direction=Direction.EAST)
         agents[agent.agent_id] = agent
-    elif mode == "multi":
+    elif variant == "none":
         for agent_id, profile, direction, _, _ in MULTI_AGENT_SPECS:
             agent = LogicalMultiAgent(
                 agent_id=agent_id,
@@ -80,28 +101,41 @@ def _setup_world_and_agents(
             world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
             agents[agent_id] = agent
     else:
-        raise ValueError(f"Unsupported mode: {mode!r}")
+        raise NotImplementedError(f"Variant {variant!r} is not implemented yet.")
 
     percepts = {agent_id: world.get_percept(agent_id) for agent_id in agents}
     return world, agents, percepts
 
 
-def run_episode(seed: int = 42, verbose: bool = True, mode: str = "single") -> dict:
-    world, agents, percepts = _setup_world_and_agents(seed=seed, mode=mode)
+def run_episode(
+    seed: int = 42,
+    verbose: bool = True,
+    mode: str = "single",
+    variant: str = "none",
+) -> dict:
+    world, agents, percepts = _setup_world_and_agents(
+        seed=seed, mode=mode, variant=variant
+    )
     target_gold = len(world.gold)
+    total_actions = 0
+    message_count = 0
 
     if verbose:
-        print(f"=== Starting {mode.title()} Episode (seed={seed}) ===")
+        header_variant = f", variant={variant}" if mode == "multi" else ""
+        print(f"=== Starting {mode.title()} Episode (seed={seed}{header_variant}) ===")
         print(world.render_ascii())
 
     while not world.is_done():
-        actions = {}
+        actions: dict[str, Action] = {}
         for agent_id, agent in agents.items():
             state = world.agents[agent_id]
             if not state.alive or state.escaped:
                 continue
             agent.perceive(percepts[agent_id])
-            actions[agent_id] = agent.choose_action()
+            action = agent.choose_action()
+            actions[agent_id] = action
+            if action != Action.NO_OP:
+                total_actions += 1
 
         percepts = world.step(actions)
 
@@ -113,115 +147,192 @@ def run_episode(seed: int = 42, verbose: bool = True, mode: str = "single") -> d
             print(world.render_ascii())
             print("-" * 30)
 
+    timed_out = world.step_count >= world.max_steps
+
     if mode == "single":
         state = world.agents["agent_1"]
+        gold_collected = state.gold_count
+        gold_returned = state.gold_count if (state.escaped and state.has_gold) else 0
+        dead_agents = 0 if state.alive else 1
+        timed_out_agents = 1 if (timed_out and state.alive and not state.escaped) else 0
         return {
             "seed": seed,
+            "mode": mode,
+            "variant": variant,
             "steps": world.step_count,
             "max_steps": world.max_steps,
+            "num_agents": 1,
             "alive": state.alive,
             "has_gold": state.has_gold,
             "gold_count": state.gold_count,
+            "gold_collected": gold_collected,
+            "gold_returned": gold_returned,
             "target_gold": target_gold,
             "escaped": state.escaped,
             "score": state.score,
+            "total_actions": total_actions,
+            "dead_agents": dead_agents,
+            "timed_out_agents": timed_out_agents,
+            "message_count": message_count,
         }
 
     states = list(world.agents.values())
+    num_agents = len(states)
     any_alive = any(s.alive for s in states)
     any_escaped = any(s.escaped for s in states)
-    collected_gold = sum(s.gold_count for s in states if s.escaped and s.has_gold)
+    gold_collected = sum(s.gold_count for s in states)
+    gold_returned = sum(s.gold_count for s in states if s.escaped and s.has_gold)
     total_score = sum(s.score for s in states)
+    dead_agents = sum(1 for s in states if not s.alive)
+    timed_out_agents = (
+        sum(1 for s in states if s.alive and not s.escaped) if timed_out else 0
+    )
 
     return {
         "seed": seed,
+        "mode": mode,
+        "variant": variant,
         "steps": world.step_count,
         "max_steps": world.max_steps,
+        "num_agents": num_agents,
         "alive": any_alive,
         "any_alive": any_alive,
         "all_dead": not any_alive,
-        "has_gold": collected_gold > 0,
-        "gold_count": collected_gold,
+        "has_gold": gold_returned > 0,
+        "gold_count": gold_returned,
+        "gold_collected": gold_collected,
+        "gold_returned": gold_returned,
         "target_gold": target_gold,
         "escaped": any_escaped,
         "score": total_score,
+        "total_actions": total_actions,
+        "dead_agents": dead_agents,
+        "timed_out_agents": timed_out_agents,
+        "message_count": message_count,
     }
 
 
-def format_benchmark(episodes: int = 500, mode: str = "single") -> str:
+def format_benchmark(
+    episodes: int = 500, mode: str = "single", variant: str = "none"
+) -> str:
     if episodes <= 0:
         raise ValueError("episodes must be greater than zero")
-    if mode not in ("single", "multi"):
-        raise ValueError(f"Unsupported mode: {mode!r}")
+    _validate_mode_and_variant(mode, variant)
 
-    results = [run_episode(seed=i, verbose=False, mode=mode) for i in range(episodes)]
+    results = [
+        run_episode(seed=i, verbose=False, mode=mode, variant=variant)
+        for i in range(episodes)
+    ]
     outcomes = {
         name: 0
         for name in ("Full Wins", "Partial Wins", "Safe Retreats", "Deaths", "Timeouts")
     }
-    for result in results:
-        gold_count = result["gold_count"]
-        target_gold = result["target_gold"]
+
+    for r in results:
+        gold_count, target_gold = r["gold_count"], r["target_gold"]
         if gold_count < 0 or target_gold < 0:
             raise ValueError("gold counts must not be negative")
         if gold_count > target_gold:
             raise ValueError("gold_count cannot exceed target_gold")
 
-        # Death takes precedence only when no agent survived (single: agent died; multi: all died).
-        if not result["alive"]:
+        if not r["alive"]:
             outcome = "Deaths"
-        elif result["escaped"]:
-            # With no gold available, escaping completes the full objective.
+        elif r["escaped"]:
             if gold_count >= target_gold:
                 outcome = "Full Wins"
             elif gold_count > 0:
                 outcome = "Partial Wins"
             else:
                 outcome = "Safe Retreats"
-        elif result["steps"] >= result["max_steps"]:
+        elif r["steps"] >= r["max_steps"]:
             outcome = "Timeouts"
         else:
             raise ValueError("episode ended without escape, death, or timeout")
         outcomes[outcome] += 1
 
-    avg_score = sum(r["score"] for r in results) / episodes
-    avg_steps = sum(r["steps"] for r in results) / episodes
+    total_target = sum(r["target_gold"] for r in results)
+    gold_col = sum(r["gold_collected"] for r in results)
+    gold_ret = sum(r["gold_returned"] for r in results)
+    total_actions = sum(r["total_actions"] for r in results)
+    total_dead = sum(r["dead_agents"] for r in results)
+    total_runs = sum(r["num_agents"] for r in results)
+    ep_with_death = sum(1 for r in results if r["dead_agents"] > 0)
+    total_timed_out = sum(r["timed_out_agents"] for r in results)
+    total_msgs = sum(r["message_count"] for r in results)
+    total_survived = total_runs - total_dead
 
-    count_w = max(len(str(episodes)), 4)
-    right_col_w = count_w + 9
+    def pct(num: int, den: int) -> str:
+        return f"({num / den:.1%})" if den > 0 else "(0.0%)"
 
-    lines = [f"Benchmark ({mode.title()} Agent) over {episodes} episodes:"]
-    for name, count in outcomes.items():
-        label = f"{name}:"
-        pct = f"({count / episodes:.1%})"
-        lines.append(f"  {label:<16}{count:>{count_w}} {pct:>8}")
-    lines.append(f"  {'Average Score:':<16}{avg_score:>{right_col_w}.2f}")
-    lines.append(f"  {'Average Steps:':<16}{avg_steps:>{right_col_w}.2f}")
+    rows: list[tuple[str, str, str | None]] = [
+        *((name, str(count), pct(count, episodes)) for name, count in outcomes.items()),
+        ("Average Score", f"{sum(r['score'] for r in results) / episodes:.2f}", None),
+        ("Average Steps", f"{sum(r['steps'] for r in results) / episodes:.2f}", None),
+        ("Gold Collected", f"{gold_col}/{total_target}", pct(gold_col, total_target)),
+        ("Gold Returned", f"{gold_ret}/{total_target}", pct(gold_ret, total_target)),
+        ("Total Actions", str(total_actions), None),
+        ("Avg Actions/Ep", f"{total_actions / episodes:.2f}", None),
+        ("Dead Agents/Ep", f"{total_dead / episodes:.2f}", None),
+        ("Agent Death Rate", f"{total_dead}/{total_runs}", pct(total_dead, total_runs)),
+        (
+            "Agent Survival",
+            f"{total_survived}/{total_runs}",
+            pct(total_survived, total_runs),
+        ),
+        ("Episodes w/ Death", str(ep_with_death), pct(ep_with_death, episodes)),
+        (
+            "Timed-Out Agents",
+            f"{total_timed_out}/{total_runs}",
+            pct(total_timed_out, total_runs),
+        ),
+        ("Total Messages", str(total_msgs), None),
+        ("Avg Messages/Ep", f"{total_msgs / episodes:.2f}", None),
+    ]
+
+    val_w = max(len(val) for _, val, p in rows if p is not None)
+    max_plain = max(len(val) for _, val, p in rows if p is None)
+    right_w = max(val_w + 9, max_plain)
+    val_w = right_w - 9
+
+    lines = [
+        f"Benchmark ({mode.title()} Agent, variant={variant}) over {episodes} episodes:"
+    ]
+    for label, val, p in rows:
+        if p is None:
+            lines.append(f"  {f'{label}:':<20}{val:>{right_w}}")
+        else:
+            lines.append(f"  {f'{label}:':<20}{val:>{val_w}} {p:>8}")
     return "\n".join(lines)
 
 
-def run_benchmark(episodes: int = 500, mode: str = "single") -> None:
-    print(format_benchmark(episodes, mode=mode))
+def run_benchmark(
+    episodes: int = 500, mode: str = "single", variant: str = "none"
+) -> None:
+    print(format_benchmark(episodes, mode=mode, variant=variant))
 
 
-def start_gui(seed: int) -> None:
+def start_gui(seed: int, initial_variant: str = "none") -> None:
     import customtkinter as ctk
+
     from src.gui.app import WumpusWorldApp
 
     current_seed = seed
     current_mode = "single"
+    current_variant = "none"
     agent_visuals = {
         agent_id: (prefix, color) for agent_id, _, _, prefix, color in MULTI_AGENT_SPECS
     }
 
-    def create_simulation(sim_seed: int, mode: str = "single"):
+    def create_simulation(sim_seed: int, mode: str = "single", variant: str = "none"):
         new_world, new_agents, new_percepts = _setup_world_and_agents(
-            seed=sim_seed, mode=mode
+            seed=sim_seed, mode=mode, variant=variant
         )
         new_visited = {state.position for state in new_world.agents.values()}
         return new_world, new_agents, new_percepts, new_visited
 
-    world, agents, percepts, visited = create_simulation(current_seed, current_mode)
+    world, agents, percepts, visited = create_simulation(
+        current_seed, current_mode, current_variant
+    )
 
     def get_board_state() -> dict:
         for agent_state in world.agents.values():
@@ -272,19 +383,27 @@ def start_gui(seed: int) -> None:
             f"Score: {total_score}"
         )
         if current_mode == "multi":
+            total_agents = len(world.agents)
             alive_count = sum(
                 1 for s in world.agents.values() if s.alive and not s.escaped
             )
             escaped_count = sum(1 for s in world.agents.values() if s.escaped)
-            status += f" | Active: {alive_count}/4 | Escaped: {escaped_count}"
+            status += (
+                f" | Active: {alive_count}/{total_agents} "
+                f"| Escaped: {escaped_count} | Variant: {current_variant}"
+            )
         if world.is_done():
             status += " (Finished)"
         return status
 
-    def start_mode(mode: str):
-        nonlocal current_mode, world, agents, percepts, visited
+    def start_mode(mode: str, variant: str = "none"):
+        nonlocal current_mode, current_variant, world, agents, percepts, visited
+        _validate_mode_and_variant(mode, variant)
         current_mode = mode
-        world, agents, percepts, visited = create_simulation(current_seed, current_mode)
+        current_variant = variant
+        world, agents, percepts, visited = create_simulation(
+            current_seed, current_mode, current_variant
+        )
         return get_board_state(), format_status()
 
     def step_simulation():
@@ -306,7 +425,9 @@ def start_gui(seed: int) -> None:
     def reset_simulation():
         nonlocal current_seed, world, agents, percepts, visited
         current_seed = random.randint(0, 999_999)
-        world, agents, percepts, visited = create_simulation(current_seed, current_mode)
+        world, agents, percepts, visited = create_simulation(
+            current_seed, current_mode, current_variant
+        )
         return get_board_state(), format_status()
 
     root = ctk.CTk()
@@ -316,6 +437,9 @@ def start_gui(seed: int) -> None:
         on_step=step_simulation,
         on_reset=reset_simulation,
         on_benchmark=format_benchmark,
+        available_variants=IMPLEMENTED_VARIANTS,
+        variant_labels=VARIANT_LABELS,
+        initial_variant=initial_variant,
     )
     root.mainloop()
 
@@ -323,13 +447,22 @@ def start_gui(seed: int) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Wumpus World Simulation")
     parser.add_argument(
-        "--benchmark", type=int, default=0, help="Run N headless episodes"
+        "--benchmark",
+        type=int,
+        default=None,
+        help="Run N headless episodes",
     )
     parser.add_argument(
         "--mode",
-        choices=["single", "multi"],
+        choices=("single", "multi"),
         default="single",
         help="Simulation mode for CLI or benchmark (default: single)",
+    )
+    parser.add_argument(
+        "--variant",
+        choices=VALID_VARIANTS,
+        default="none",
+        help="Multi-agent coordination variant (default: none for Variant A)",
     )
     parser.add_argument(
         "--cli",
@@ -340,12 +473,21 @@ if __name__ == "__main__":
         "--seed", type=int, default=None, help="Random seed for single run"
     )
     args = parser.parse_args()
+
+    if args.benchmark is not None and args.benchmark <= 0:
+        parser.error("--benchmark must be greater than zero")
+
+    try:
+        _validate_mode_and_variant(args.mode, args.variant)
+    except (ValueError, NotImplementedError) as exc:
+        parser.error(str(exc))
+
     seed = args.seed if args.seed is not None else random.randint(0, 999_999)
 
-    if args.benchmark > 0:
-        run_benchmark(args.benchmark, mode=args.mode)
+    if args.benchmark is not None:
+        run_benchmark(args.benchmark, mode=args.mode, variant=args.variant)
     elif args.cli:
-        res = run_episode(seed=seed, verbose=True, mode=args.mode)
+        res = run_episode(seed=seed, verbose=True, mode=args.mode, variant=args.variant)
         print("Result:", res)
     else:
-        start_gui(seed=seed)
+        start_gui(seed=seed, initial_variant=args.variant)
