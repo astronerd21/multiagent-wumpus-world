@@ -30,6 +30,7 @@ class WumpusWorldApp:
         self.on_benchmark = on_benchmark
 
         self.auto_running = False
+        self._auto_step_id: str | None = None
         self.current_state: dict | None = None
         self.fog_of_war = ctk.BooleanVar(value=True)
 
@@ -66,8 +67,14 @@ class WumpusWorldApp:
         self.root.bind("<F>", self._on_key_fog)
         self.root.bind("<Escape>", self._on_key_menu)
 
-    def _show_frame(self, target_frame: ctk.CTkFrame) -> None:
+    def _stop_auto_run(self) -> None:
         self.auto_running = False
+        if self._auto_step_id is not None:
+            self.root.after_cancel(self._auto_step_id)
+            self._auto_step_id = None
+
+    def _show_frame(self, target_frame: ctk.CTkFrame) -> None:
+        self._stop_auto_run()
         for frame in (self.menu_frame, self.sim_frame, self.benchmark_frame):
             frame.pack_forget()
         target_frame.pack(fill="both", expand=True)
@@ -327,12 +334,12 @@ class WumpusWorldApp:
         self.status_label.configure(text=status_text)
 
         if is_done:
-            self.auto_running = False
+            self._stop_auto_run()
             self.step_button.configure(state="disabled")
             self.auto_button.configure(state="disabled", text="Auto Run [Enter]")
 
     def _handle_reset(self) -> None:
-        self.auto_running = False
+        self._stop_auto_run()
         board_state, status_text = self.on_reset()
         self.current_state = board_state
         self._draw_board(self.current_state)
@@ -341,18 +348,22 @@ class WumpusWorldApp:
         self.auto_button.configure(state="normal", text="Auto Run [Enter]")
 
     def _toggle_auto_run(self) -> None:
-        self.auto_running = not self.auto_running
         if self.auto_running:
+            self._stop_auto_run()
+            self.auto_button.configure(text="Auto Run [Enter]")
+        else:
+            self._stop_auto_run()
+            self.auto_running = True
             self.auto_button.configure(text="Pause [Enter]")
             self._auto_step()
-        else:
-            self.auto_button.configure(text="Auto Run [Enter]")
 
     def _auto_step(self) -> None:
+        self._auto_step_id = None
+        if not self.auto_running:
+            return
+        self._handle_step()
         if self.auto_running:
-            self._handle_step()
-            if self.auto_running:
-                self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
+            self._auto_step_id = self.root.after(AUTO_STEP_DELAY_MS, self._auto_step)
 
     def _on_key_step(self, event=None) -> None:
         if (

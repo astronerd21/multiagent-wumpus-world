@@ -120,16 +120,28 @@ class StenchInferenceTests(unittest.TestCase):
         self.assertTrue({(1, 0), (0, 1), (1, 1), (2, 0)} <= a.no_wumpus)
         self.assertEqual({(1, 0), (0, 1)} & a.safe, {(1, 0), (0, 1)})
 
-    @unittest.expectedFailure
-    def test_visited_cells_leave_possible_wumpus(self):
-        # Known inconsistency: perceive() discards a visited cell from
-        # possible_pits but not from possible_wumpus. The set is not read by
-        # choose_action(), so this is cosmetic. Remove the decorator once
-        # perceive() also does `self.possible_wumpus.discard(self.pos)`.
+    def test_visiting_a_cell_removes_it_from_possible_wumpus(self):
         a = make_agent()
         observe(a, Percept(stench=True), pos=(0, 0))
         observe(a, Percept(), pos=(1, 0))
         self.assertNotIn((1, 0), a.possible_wumpus)
+
+    def test_lethal_hit_clears_only_first_unknown_cell_on_shot_path(self):
+        a = make_agent(width=4, height=4)
+        a.no_wumpus.add((1, 0))
+        a.stench_positions.add((3, 1))
+        a.possible_wumpus.add((3, 0))
+        a.shot_path = [(1, 0), (2, 0), (3, 0)]
+        observe(
+            a,
+            Percept(stench=False, hit_wumpus=True, scream=True),
+            pos=(0, 0),
+            last_action=Action.SHOOT,
+        )
+        self.assertIn((2, 0), a.no_wumpus)
+        self.assertNotIn((3, 0), a.no_wumpus)
+        self.assertIn((3, 0), a.possible_wumpus)
+        self.assertIn((3, 1), a.stench_positions)
 
     def test_stench_record_is_dropped_when_stench_disappears(self):
         a = make_agent()

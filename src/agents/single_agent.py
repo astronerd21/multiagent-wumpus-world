@@ -67,6 +67,7 @@ class LogicalSingleAgent(BaseAgent):
         self.no_pit.add(self.pos)
         self.possible_pits.discard(self.pos)
         self.no_wumpus.add(self.pos)
+        self.possible_wumpus.discard(self.pos)
 
         neighbors = self._get_neighbors(self.pos)
 
@@ -90,11 +91,8 @@ class LogicalSingleAgent(BaseAgent):
         if self.last_action == Action.SHOOT:
             if percept.hit_wumpus:
                 if percept.scream:
-                    all_stench_neighbors = {
-                        n for s in self.stench_positions for n in self._get_neighbors(s)
-                    }
                     for cell in self.shot_path:
-                        if cell not in self.no_wumpus and cell in all_stench_neighbors:
+                        if cell not in self.no_wumpus:
                             self.no_wumpus.add(cell)
                             self.possible_wumpus.discard(cell)
                             killed_cell = cell
