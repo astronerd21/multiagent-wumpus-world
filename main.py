@@ -7,12 +7,24 @@ from src.agents.single_agent import LogicalSingleAgent
 from src.environment.models import Direction
 from src.environment.world import WumpusWorld
 
-DEFAULT_WORLD_CONFIG = {
+BASE_WORLD_CONFIG = {
     "width": 10,
     "height": 10,
     "pit_prob": 0.1,
     "num_wumpuses": 3,
     "num_gold": 2,
+}
+
+SINGLE_WORLD_CONFIG = {
+    **BASE_WORLD_CONFIG,
+    "wumpus_hp": 1,
+    "allow_arrow_resupply": False,
+}
+
+MULTI_WORLD_CONFIG = {
+    **BASE_WORLD_CONFIG,
+    "wumpus_hp": 2,
+    "allow_arrow_resupply": True,
 }
 
 DIRECTION_ARROWS = {
@@ -35,7 +47,13 @@ MULTI_AGENT_SPECS = [
 def _setup_world_and_agents(
     seed: int, mode: str
 ) -> tuple[WumpusWorld, dict[str, BaseAgent], dict[str, object]]:
-    world = WumpusWorld(**DEFAULT_WORLD_CONFIG, seed=seed)
+    if mode == "single":
+        config = SINGLE_WORLD_CONFIG
+    elif mode == "multi":
+        config = MULTI_WORLD_CONFIG
+    else:
+        raise ValueError(f"Unknown mode: {mode}")
+    world = WumpusWorld(**config, seed=seed)
     target_gold = len(world.gold)
     agents: dict[str, BaseAgent] = {}
 

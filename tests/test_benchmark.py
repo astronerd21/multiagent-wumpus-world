@@ -113,14 +113,22 @@ class BenchmarkTests(unittest.TestCase):
             "pit_prob": 0,
             "num_wumpuses": 0,
             "num_gold": 5,
+            "wumpus_hp": 1,
+            "allow_arrow_resupply": False,
         }
-        with patch.object(main, "DEFAULT_WORLD_CONFIG", config):
+        with patch.object(main, "SINGLE_WORLD_CONFIG", config):
             result = main.run_episode(seed=42, verbose=False)
         self.assertEqual(result["target_gold"], 2)
         self.assertEqual(result["gold_count"], 2)
         self.assertTrue(result["escaped"])
         self.assertEqual(result["score"], 2000 - result["steps"])
         self.assertEqual(result["max_steps"], 30)
+
+    def test_single_mode_world_rules(self):
+        world, agents, _ = main._setup_world_and_agents(seed=42, mode="single")
+        self.assertEqual(world.wumpus_hp, 1)
+        self.assertFalse(world.allow_arrow_resupply)
+        self.assertEqual(len(agents), 1)
 
 
 class MultiAgentBenchmarkTests(unittest.TestCase):
@@ -165,6 +173,12 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
             with self.subTest(agent=agent_id):
                 self.assertEqual(agent.direction, world.agents[agent_id].direction)
                 self.assertIn(agent.direction, (Direction.EAST, Direction.NORTH))
+
+    def test_multi_mode_world_rules(self):
+        world, agents, _ = main._setup_world_and_agents(seed=42, mode="multi")
+        self.assertEqual(world.wumpus_hp, 2)
+        self.assertTrue(world.allow_arrow_resupply)
+        self.assertEqual(len(agents), 4)
 
 
 if __name__ == "__main__":

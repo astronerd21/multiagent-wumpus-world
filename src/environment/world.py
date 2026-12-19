@@ -18,6 +18,8 @@ class WumpusWorld:
         num_wumpuses: int = 1,
         num_gold: int = 1,
         seed: Optional[int] = None,
+        wumpus_hp: int = 1,
+        allow_arrow_resupply: bool = False,
     ):
         if width <= 0:
             raise ValueError(f"width must be greater than 0, got {width}")
@@ -29,10 +31,14 @@ class WumpusWorld:
             raise ValueError(f"num_wumpuses must be non-negative, got {num_wumpuses}")
         if num_gold < 0:
             raise ValueError(f"num_gold must be non-negative, got {num_gold}")
+        if wumpus_hp < 1:
+            raise ValueError(f"wumpus_hp must be at least 1, got {wumpus_hp}")
 
         self.width = width
         self.height = height
         self.num_gold = num_gold
+        self.wumpus_hp = wumpus_hp
+        self.allow_arrow_resupply = allow_arrow_resupply
         self.rng = random.Random(seed)
 
         self.pits: Set[Tuple[int, int]] = set()
