@@ -48,10 +48,38 @@ BENCHMARK_GROUPS = {
     ],
 }
 
+# Cards grouped by vertical grid column so values align across top and bottom rows.
+BENCHMARK_COLUMNS = (
+    ("Outcomes", "Agent Survival"),
+    ("Gold & Efficiency", "Communication"),
+)
+
 SHORT_LABELS = {
+    "Average Score": "Avg Score",
+    "Average Steps": "Avg Steps",
     "Agent Death Rate": "Death Rate",
     "Agent Survival": "Survival",
-    "Timed-Out Agents": "Timed-Out",
+}
+
+WORST_CASE_METRICS = {
+    "Full Wins": ("1000", "(100.0%)"),
+    "Partial Wins": ("1000", "(100.0%)"),
+    "Safe Retreats": ("1000", "(100.0%)"),
+    "Deaths": ("1000", "(100.0%)"),
+    "Timeouts": ("1000", "(100.0%)"),
+    "Gold Collected": ("2000/2000", "(100.0%)"),
+    "Gold Returned": ("2000/2000", "(100.0%)"),
+    "Average Score": ("-4000.00", ""),
+    "Average Steps": ("1000.00", ""),
+    "Total Actions": ("999999", ""),
+    "Avg Actions/Ep": ("999.99", ""),
+    "Dead Agents/Ep": ("4.00", ""),
+    "Agent Death Rate": ("4000/4000", "(100.0%)"),
+    "Agent Survival": ("4000/4000", "(100.0%)"),
+    "Episodes w/ Death": ("1000", "(100.0%)"),
+    "Timed-Out Agents": ("4000/4000", "(100.0%)"),
+    "Total Messages": ("999999", ""),
+    "Avg Messages/Ep": ("999.99", ""),
 }
 
 
@@ -90,6 +118,7 @@ class WumpusWorldApp:
         default_label = self.variant_labels.get(default_variant, default_variant)
         self._current_mode = "single"
         self._current_variant = default_variant
+        self._last_bench_run: tuple[str, str, int] | None = None
         self.legend_variant_var = ctk.StringVar(value=default_label)
         self.bench_variant_var = ctk.StringVar(value=default_label)
 
@@ -109,12 +138,32 @@ class WumpusWorldApp:
         self._build_simulation()
         self._build_benchmark()
 
-        # Keep legend_variant_frame packed while measuring so Multi-Agent mode fits.
+        # Measure simulation (with variant selector) and worst-case benchmark cards.
+        self._apply_benchmark_metrics(WORST_CASE_METRICS)
+        self.benchmark_header_label.configure(
+            text="Showing results for: Multi Agent, Planning (D) · 1000 Episodes"
+        )
+        self.benchmark_status_label.pack_forget()
+        self.benchmark_cards_frame.pack()
+
         self.sim_frame.pack(fill="both", expand=True)
         self.root.update_idletasks()
-        target_w = int(self.sim_frame.winfo_reqwidth() / scale)
-        target_h = int(self.sim_frame.winfo_reqheight() / scale)
+        sim_w, sim_h = self.sim_frame.winfo_reqwidth(), self.sim_frame.winfo_reqheight()
         self.sim_frame.pack_forget()
+
+        self.benchmark_frame.pack(fill="both", expand=True)
+        self.root.update_idletasks()
+        bench_w = self.benchmark_frame.winfo_reqwidth()
+        bench_h = self.benchmark_frame.winfo_reqheight()
+        self.benchmark_frame.pack_forget()
+
+        target_w = int(max(sim_w, bench_w) / scale)
+        target_h = int(max(sim_h, bench_h) / scale)
+
+        # Restore initial empty benchmark state.
+        self.benchmark_header_label.configure(text="")
+        self.benchmark_cards_frame.pack_forget()
+        self.benchmark_status_label.pack(pady=(8, 0))
 
         for frame in (self.menu_frame, self.sim_frame, self.benchmark_frame):
             frame.configure(width=target_w, height=target_h)
@@ -512,11 +561,11 @@ class WumpusWorldApp:
         ctk.CTkLabel(
             container,
             text="Simulation Benchmark",
-            font=("Arial", 20, "bold"),
+            font=("Arial", 24, "bold"),
         ).pack(pady=(0, 12))
 
         controls = ctk.CTkFrame(container, fg_color="transparent")
-        controls.pack(pady=(0, 16))
+        controls.pack(pady=(0, 10))
 
         self.bench_mode_var = ctk.StringVar(value="Single Agent")
         self.bench_mode_menu = ctk.CTkOptionMenu(
@@ -534,6 +583,7 @@ class WumpusWorldApp:
             variable=self.bench_variant_var,
             width=135,
             state="disabled",
+            command=self._update_benchmark_hint,
         )
         self.bench_variant_menu.pack(side="left", padx=6)
 
@@ -543,6 +593,7 @@ class WumpusWorldApp:
             values=["100", "250", "500", "1000"],
             variable=self.bench_episodes_var,
             width=95,
+            command=self._update_benchmark_hint,
         )
         self.bench_episodes_menu.pack(side="left", padx=6)
 
@@ -559,18 +610,20 @@ class WumpusWorldApp:
         self.benchmark_status_label = ctk.CTkLabel(
             container,
             text="Select mode, variant, and episode count, then click 'Run Benchmark'.",
-            font=("Consolas", 12),
+            font=("Consolas", 14),
             justify="left",
         )
         self.benchmark_status_label.pack(pady=(8, 0))
 
         self.benchmark_cards_frame = ctk.CTkFrame(container, fg_color="transparent")
+        # Shown only when dropdown values differ from the displayed benchmark run.
         self.benchmark_header_label = ctk.CTkLabel(
             self.benchmark_cards_frame,
             text="",
-            font=("Consolas", 13, "bold"),
+            font=("Arial", 12),
+            text_color=("#5C6370", "#9CA3AF"),
         )
-        self.benchmark_header_label.pack(anchor="w", padx=6, pady=(0, 8))
+        self.benchmark_header_label.pack(anchor="w", padx=6, pady=(0, 4))
 
         grid_frame = ctk.CTkFrame(self.benchmark_cards_frame, fg_color="transparent")
         grid_frame.pack(fill="both", expand=True)
@@ -612,18 +665,13 @@ class WumpusWorldApp:
 
     def _parse_benchmark_report(
         self, report_text: str
-    ) -> tuple[str, dict[str, tuple[str, str]]] | None:
+    ) -> dict[str, tuple[str, str]] | None:
         lines = [line.strip() for line in report_text.splitlines() if line.strip()]
-        if not lines:
-            return None
-        header_match = re.match(r"^Benchmark \((.+?)\) over (\d+) episodes:$", lines[0])
-        if not header_match:
+        if not lines or not re.match(
+            r"^Benchmark \((.+?)\) over (\d+) episodes:$", lines[0]
+        ):
             return None
 
-        mode_info, episodes = header_match.groups()
-        mode_label = (
-            "Single Agent" if mode_info.startswith("Single Agent") else mode_info
-        )
         metrics: dict[str, tuple[str, str]] = {}
         for line in lines[1:]:
             match = re.match(r"^(.+?):\s+(\S+)(?:\s+(\([^)]+\)))?$", line)
@@ -631,20 +679,43 @@ class WumpusWorldApp:
                 return None
             label, value, pct = match.groups()
             metrics[label] = (value, pct or "")
-        return f"{mode_label} · {episodes} Episodes", metrics
+        return metrics
+
+    def _compute_column_widths(
+        self, group_titles: tuple[str, ...], metrics: dict[str, tuple[str, str]]
+    ) -> tuple[int, int, int, int]:
+        rows = [
+            (SHORT_LABELS.get(k, k), *metrics[k])
+            for title in group_titles
+            for k in BENCHMARK_GROUPS[title]
+            if k in metrics
+        ]
+        if not rows:
+            return 0, 0, 0, 0
+
+        label_w = max(len(lbl) for lbl, _, _ in rows)
+        pct_w = max((len(p) for _, _, p in rows if p), default=0)
+        max_plain = max((len(v) for _, v, p in rows if not p), default=0)
+        max_val_with_pct = max((len(v) for _, v, p in rows if p), default=0)
+        right_w = max(
+            max_val_with_pct + (1 + pct_w if pct_w else 0),
+            max_plain,
+        )
+        val_w = right_w - 1 - pct_w if pct_w else right_w
+        return label_w, val_w, pct_w, right_w
 
     def _format_card_text(
-        self, keys: list[str], metrics: dict[str, tuple[str, str]]
+        self,
+        keys: list[str],
+        metrics: dict[str, tuple[str, str]],
+        widths: tuple[int, int, int, int],
     ) -> str:
         rows = [(SHORT_LABELS.get(k, k), *metrics[k]) for k in keys if k in metrics]
         if not rows:
             return "—"
 
-        label_w = max(len(lbl) for lbl, _, _ in rows)
-        pct_w = max((len(p) for _, _, p in rows if p), default=0)
-        right_w = max(len(v) + (1 + pct_w if pct_w and p else 0) for _, v, p in rows)
+        label_w, val_w, pct_w, right_w = widths
         if pct_w:
-            val_w = right_w - 1 - pct_w
             return "\n".join(
                 (
                     f"{lbl:<{label_w}}  {v:>{val_w}} {p:>{pct_w}}"
@@ -655,6 +726,35 @@ class WumpusWorldApp:
             )
         return "\n".join(f"{lbl:<{label_w}}  {v:>{right_w}}" for lbl, v, _ in rows)
 
+    def _apply_benchmark_metrics(self, metrics: dict[str, tuple[str, str]]) -> None:
+        for col_titles in BENCHMARK_COLUMNS:
+            widths = self._compute_column_widths(col_titles, metrics)
+            for title in col_titles:
+                text = self._format_card_text(BENCHMARK_GROUPS[title], metrics, widths)
+                self._benchmark_card_labels[title].configure(text=text)
+
+    def _update_benchmark_hint(self, _value: str | None = None) -> None:
+        if self._last_bench_run is None:
+            self.benchmark_header_label.configure(text="")
+            return
+        mode_label = self.bench_mode_var.get()
+        variant_label = (
+            self.variant_labels.get("none", "none")
+            if mode_label == "Single Agent"
+            else self.bench_variant_var.get()
+        )
+        episodes = int(self.bench_episodes_var.get())
+        if (mode_label, variant_label, episodes) == self._last_bench_run:
+            self.benchmark_header_label.configure(text="")
+        else:
+            run_mode, run_variant, run_episodes = self._last_bench_run
+            desc = (
+                run_mode if run_mode == "Single Agent" else f"{run_mode}, {run_variant}"
+            )
+            self.benchmark_header_label.configure(
+                text=f"Showing results for: {desc} · {run_episodes} Episodes"
+            )
+
     def _on_bench_mode_change(self, mode_label: str) -> None:
         if mode_label == "Single Agent":
             none_label = self.variant_labels.get("none", "none")
@@ -662,6 +762,7 @@ class WumpusWorldApp:
             self.bench_variant_menu.configure(state="disabled")
         else:
             self.bench_variant_menu.configure(state="normal")
+        self._update_benchmark_hint()
 
     def _start_benchmark(self) -> None:
         mode_label = self.bench_mode_var.get()
@@ -673,6 +774,8 @@ class WumpusWorldApp:
         )
         episodes = int(self.bench_episodes_var.get())
 
+        self._last_bench_run = None
+        self.benchmark_header_label.configure(text="")
         self.run_bench_button.configure(state="disabled")
         self.bench_mode_menu.configure(state="disabled")
         self.bench_variant_menu.configure(state="disabled")
@@ -686,17 +789,18 @@ class WumpusWorldApp:
 
     def _execute_benchmark(self, episodes: int, mode: str, variant: str) -> None:
         report_text = self.on_benchmark(episodes, mode, variant)
-        parsed = self._parse_benchmark_report(report_text)
-        if parsed is not None:
-            header, metrics = parsed
-            self.benchmark_header_label.configure(text=header)
-            for title, keys in BENCHMARK_GROUPS.items():
-                self._benchmark_card_labels[title].configure(
-                    text=self._format_card_text(keys, metrics)
-                )
+        metrics = self._parse_benchmark_report(report_text)
+        if metrics is not None:
+            self._apply_benchmark_metrics(metrics)
+            mode_label = "Single Agent" if mode == "single" else "Multi Agent"
+            variant_label = self.variant_labels.get(variant, variant)
+            self._last_bench_run = (mode_label, variant_label, episodes)
+            self._update_benchmark_hint()
             self.benchmark_status_label.pack_forget()
             self.benchmark_cards_frame.pack()
         else:
+            self._last_bench_run = None
+            self.benchmark_header_label.configure(text="")
             self.benchmark_cards_frame.pack_forget()
             self.benchmark_status_label.configure(text=report_text)
             self.benchmark_status_label.pack(pady=(8, 0))
