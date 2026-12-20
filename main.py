@@ -389,8 +389,7 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
             )
             escaped_count = sum(1 for s in world.agents.values() if s.escaped)
             status += (
-                f" | Active: {alive_count}/{total_agents} "
-                f"| Escaped: {escaped_count} | Variant: {current_variant}"
+                f" | Active: {alive_count}/{total_agents} | Escaped: {escaped_count}"
             )
         if world.is_done():
             status += " (Finished)"

@@ -1,3 +1,5 @@
+import re
+
 import customtkinter as ctk
 
 ctk.set_appearance_mode("system")  # "light", "dark" or "system"
@@ -17,11 +19,39 @@ COLORS = {
     "breeze_stench": "#D8B4FE",
 }
 
-DEFAULT_VARIANT_LABELS = {
-    "none": "None (A)",
-    "comm": "Comm (B)",
-    "cnp": "CNP (C)",
-    "planning": "Planning (D)",
+BENCHMARK_GROUPS = {
+    "Outcomes": [
+        "Full Wins",
+        "Partial Wins",
+        "Safe Retreats",
+        "Deaths",
+        "Timeouts",
+    ],
+    "Gold & Efficiency": [
+        "Gold Collected",
+        "Gold Returned",
+        "Average Score",
+        "Average Steps",
+        "Total Actions",
+        "Avg Actions/Ep",
+    ],
+    "Agent Survival": [
+        "Dead Agents/Ep",
+        "Agent Death Rate",
+        "Agent Survival",
+        "Episodes w/ Death",
+        "Timed-Out Agents",
+    ],
+    "Communication": [
+        "Total Messages",
+        "Avg Messages/Ep",
+    ],
+}
+
+SHORT_LABELS = {
+    "Agent Death Rate": "Death Rate",
+    "Agent Survival": "Survival",
+    "Timed-Out Agents": "Timed-Out",
 }
 
 
@@ -47,7 +77,7 @@ class WumpusWorldApp:
         self.on_benchmark = on_benchmark
 
         self.available_variants = available_variants
-        self.variant_labels = variant_labels or DEFAULT_VARIANT_LABELS
+        self.variant_labels = variant_labels or {v: v for v in available_variants}
         self._label_to_variant = {
             self.variant_labels.get(v, v): v for v in self.available_variants
         }
@@ -58,7 +88,9 @@ class WumpusWorldApp:
             else self.available_variants[0]
         )
         default_label = self.variant_labels.get(default_variant, default_variant)
-        self.menu_variant_var = ctk.StringVar(value=default_label)
+        self._current_mode = "single"
+        self._current_variant = default_variant
+        self.legend_variant_var = ctk.StringVar(value=default_label)
         self.bench_variant_var = ctk.StringVar(value=default_label)
 
         self.auto_running = False
@@ -77,6 +109,7 @@ class WumpusWorldApp:
         self._build_simulation()
         self._build_benchmark()
 
+        # Keep legend_variant_frame packed while measuring so Multi-Agent mode fits.
         self.sim_frame.pack(fill="both", expand=True)
         self.root.update_idletasks()
         target_w = int(self.sim_frame.winfo_reqwidth() / scale)
@@ -144,28 +177,9 @@ class WumpusWorldApp:
             height=42,
             font=("Arial", 14, "bold"),
             command=lambda: self._launch_simulation(
-                "multi", self._label_to_variant[self.menu_variant_var.get()]
+                "multi", self._label_to_variant[self.legend_variant_var.get()]
             ),
-        ).pack(pady=(8, 4))
-
-        variant_row = ctk.CTkFrame(container, fg_color="transparent")
-        variant_row.pack(pady=(0, 8))
-
-        ctk.CTkLabel(
-            variant_row,
-            text="Variant:",
-            font=("Arial", 12),
-            text_color="#5C6370",
-        ).pack(side="left", padx=(0, 6))
-
-        self.menu_variant_menu = ctk.CTkOptionMenu(
-            variant_row,
-            values=self.variant_display_values,
-            variable=self.menu_variant_var,
-            width=165,
-            height=28,
-        )
-        self.menu_variant_menu.pack(side="left")
+        ).pack(pady=8)
 
         ctk.CTkButton(
             container,
@@ -177,14 +191,6 @@ class WumpusWorldApp:
             hover_color="#205C5A",
             command=lambda: self._show_frame(self.benchmark_frame),
         ).pack(pady=8)
-
-        self.menu_error_label = ctk.CTkLabel(
-            container,
-            text="",
-            font=("Arial", 11),
-            text_color="#B91C1C",
-        )
-        self.menu_error_label.pack(pady=(6, 0))
 
     def _build_simulation(self) -> None:
         top_bar = ctk.CTkFrame(self.sim_frame, fg_color="transparent")
@@ -295,20 +301,45 @@ class WumpusWorldApp:
         )
         self.fog_switch.pack(anchor="w", pady=(16, 0))
 
-    def _launch_simulation(self, mode: str, variant: str = "none") -> None:
-        try:
-            board_state, status_text = self.on_start_mode(mode, variant)
-        except (ValueError, NotImplementedError) as exc:
-            self.menu_error_label.configure(text=str(exc))
-            return
+        self.legend_variant_frame = ctk.CTkFrame(legend_frame, fg_color="transparent")
+        ctk.CTkLabel(
+            self.legend_variant_frame,
+            text="Variant",
+            font=("Arial", 11),
+            text_color="#5C6370",
+        ).pack(anchor="w", pady=(0, 2))
+        self.legend_variant_menu = ctk.CTkOptionMenu(
+            self.legend_variant_frame,
+            values=self.variant_display_values,
+            variable=self.legend_variant_var,
+            width=140,
+            height=28,
+            command=self._on_legend_variant_change,
+        )
+        self.legend_variant_menu.pack(anchor="w")
+        self.legend_variant_frame.pack(anchor="w", pady=(12, 0))
 
-        self.menu_error_label.configure(text="")
+    def _on_legend_variant_change(self, selected_label: str) -> None:
+        if self._current_mode != "multi":
+            return
+        variant = self._label_to_variant[selected_label]
+        if variant == self._current_variant:
+            return
+        self._launch_simulation("multi", variant)
+
+    def _launch_simulation(self, mode: str, variant: str = "none") -> None:
+        board_state, status_text = self.on_start_mode(mode, variant)
+        self._current_mode = mode
+        self._current_variant = variant
         self.current_state = board_state
+        self.sim_title.configure(
+            text="Single Agent Mode" if mode == "single" else "Multi Agent Mode"
+        )
         if mode == "single":
-            self.sim_title.configure(text="Single Agent Mode")
+            self.legend_variant_frame.pack_forget()
         else:
-            label = self.variant_labels.get(variant, variant)
-            self.sim_title.configure(text=f"Multi Agent Mode ({label})")
+            self.legend_variant_frame.pack(anchor="w", pady=(12, 0))
+
         self.status_label.configure(text=status_text)
         self.step_button.configure(state="normal")
         self.auto_button.configure(state="normal", text="Auto Run [Enter]")
@@ -476,7 +507,7 @@ class WumpusWorldApp:
         ).pack(side="left")
 
         container = ctk.CTkFrame(self.benchmark_frame, fg_color="transparent")
-        container.place(relx=0.5, rely=0.5, anchor="center")
+        container.pack(expand=True, padx=16, pady=(0, 8))
 
         ctk.CTkLabel(
             container,
@@ -485,7 +516,7 @@ class WumpusWorldApp:
         ).pack(pady=(0, 12))
 
         controls = ctk.CTkFrame(container, fg_color="transparent")
-        controls.pack(pady=6)
+        controls.pack(pady=(0, 16))
 
         self.bench_mode_var = ctk.StringVar(value="Single Agent")
         self.bench_mode_menu = ctk.CTkOptionMenu(
@@ -525,13 +556,104 @@ class WumpusWorldApp:
         )
         self.run_bench_button.pack(side="left", padx=6)
 
-        self.benchmark_result_label = ctk.CTkLabel(
+        self.benchmark_status_label = ctk.CTkLabel(
             container,
             text="Select mode, variant, and episode count, then click 'Run Benchmark'.",
-            font=("Consolas", 11),
+            font=("Consolas", 12),
             justify="left",
         )
-        self.benchmark_result_label.pack(pady=(16, 0))
+        self.benchmark_status_label.pack(pady=(8, 0))
+
+        self.benchmark_cards_frame = ctk.CTkFrame(container, fg_color="transparent")
+        self.benchmark_header_label = ctk.CTkLabel(
+            self.benchmark_cards_frame,
+            text="",
+            font=("Consolas", 13, "bold"),
+        )
+        self.benchmark_header_label.pack(anchor="w", padx=6, pady=(0, 8))
+
+        grid_frame = ctk.CTkFrame(self.benchmark_cards_frame, fg_color="transparent")
+        grid_frame.pack(fill="both", expand=True)
+        grid_frame.grid_columnconfigure((0, 1), weight=1, uniform="bench")
+
+        self._benchmark_card_labels: dict[str, ctk.CTkLabel] = {}
+        for idx, title in enumerate(BENCHMARK_GROUPS):
+            card = ctk.CTkFrame(
+                grid_frame,
+                fg_color=("gray92", "#24272C"),
+                border_width=1,
+                border_color=("gray75", "#434952"),
+                corner_radius=6,
+            )
+            card.grid(
+                row=idx // 2,
+                column=idx % 2,
+                padx=6,
+                pady=6,
+                sticky="nsew",
+            )
+
+            ctk.CTkLabel(
+                card,
+                text=title,
+                font=("Arial", 15, "bold"),
+                anchor="w",
+            ).pack(fill="x", padx=12, pady=(10, 4))
+
+            body_label = ctk.CTkLabel(
+                card,
+                text="",
+                font=("Consolas", 14),
+                justify="left",
+                anchor="nw",
+            )
+            body_label.pack(fill="both", expand=True, padx=12, pady=(0, 10))
+            self._benchmark_card_labels[title] = body_label
+
+    def _parse_benchmark_report(
+        self, report_text: str
+    ) -> tuple[str, dict[str, tuple[str, str]]] | None:
+        lines = [line.strip() for line in report_text.splitlines() if line.strip()]
+        if not lines:
+            return None
+        header_match = re.match(r"^Benchmark \((.+?)\) over (\d+) episodes:$", lines[0])
+        if not header_match:
+            return None
+
+        mode_info, episodes = header_match.groups()
+        mode_label = (
+            "Single Agent" if mode_info.startswith("Single Agent") else mode_info
+        )
+        metrics: dict[str, tuple[str, str]] = {}
+        for line in lines[1:]:
+            match = re.match(r"^(.+?):\s+(\S+)(?:\s+(\([^)]+\)))?$", line)
+            if not match:
+                return None
+            label, value, pct = match.groups()
+            metrics[label] = (value, pct or "")
+        return f"{mode_label} · {episodes} Episodes", metrics
+
+    def _format_card_text(
+        self, keys: list[str], metrics: dict[str, tuple[str, str]]
+    ) -> str:
+        rows = [(SHORT_LABELS.get(k, k), *metrics[k]) for k in keys if k in metrics]
+        if not rows:
+            return "—"
+
+        label_w = max(len(lbl) for lbl, _, _ in rows)
+        pct_w = max((len(p) for _, _, p in rows if p), default=0)
+        right_w = max(len(v) + (1 + pct_w if pct_w and p else 0) for _, v, p in rows)
+        if pct_w:
+            val_w = right_w - 1 - pct_w
+            return "\n".join(
+                (
+                    f"{lbl:<{label_w}}  {v:>{val_w}} {p:>{pct_w}}"
+                    if p
+                    else f"{lbl:<{label_w}}  {v:>{right_w}}"
+                )
+                for lbl, v, p in rows
+            )
+        return "\n".join(f"{lbl:<{label_w}}  {v:>{right_w}}" for lbl, v, _ in rows)
 
     def _on_bench_mode_change(self, mode_label: str) -> None:
         if mode_label == "Single Agent":
@@ -555,17 +677,30 @@ class WumpusWorldApp:
         self.bench_mode_menu.configure(state="disabled")
         self.bench_variant_menu.configure(state="disabled")
         self.bench_episodes_menu.configure(state="disabled")
-        self.benchmark_result_label.configure(
+        self.benchmark_cards_frame.pack_forget()
+        self.benchmark_status_label.configure(
             text=f"Running {episodes} episodes ({mode_label}, variant={variant})..."
         )
+        self.benchmark_status_label.pack(pady=(8, 0))
         self.root.after(50, lambda: self._execute_benchmark(episodes, mode, variant))
 
     def _execute_benchmark(self, episodes: int, mode: str, variant: str) -> None:
-        try:
-            report_text = self.on_benchmark(episodes, mode, variant)
-        except (ValueError, NotImplementedError) as exc:
-            report_text = str(exc)
-        self.benchmark_result_label.configure(text=report_text)
+        report_text = self.on_benchmark(episodes, mode, variant)
+        parsed = self._parse_benchmark_report(report_text)
+        if parsed is not None:
+            header, metrics = parsed
+            self.benchmark_header_label.configure(text=header)
+            for title, keys in BENCHMARK_GROUPS.items():
+                self._benchmark_card_labels[title].configure(
+                    text=self._format_card_text(keys, metrics)
+                )
+            self.benchmark_status_label.pack_forget()
+            self.benchmark_cards_frame.pack()
+        else:
+            self.benchmark_cards_frame.pack_forget()
+            self.benchmark_status_label.configure(text=report_text)
+            self.benchmark_status_label.pack(pady=(8, 0))
+
         self.run_bench_button.configure(state="normal")
         self.bench_mode_menu.configure(state="normal")
         self.bench_variant_menu.configure(
