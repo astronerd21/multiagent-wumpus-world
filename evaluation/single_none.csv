@@ -1,0 +1,1001 @@
+seed,mode,variant,outcome,steps,max_steps,num_agents,alive,escaped,gold_count,gold_collected,gold_returned,target_gold,score,total_actions,dead_agents,timed_out_agents,message_count
+0,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+1,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+2,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+3,single,none,Full Wins,140,1000,1,True,True,2,2,2,2,1860,140,0,0,0
+4,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+5,single,none,Partial Wins,116,1000,1,True,True,1,1,1,2,874,116,0,0,0
+6,single,none,Full Wins,189,1000,1,True,True,2,2,2,2,1801,189,0,0,0
+7,single,none,Partial Wins,140,1000,1,True,True,1,1,1,2,860,140,0,0,0
+8,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+9,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+10,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+11,single,none,Deaths,20,1000,1,False,False,0,0,0,2,-1020,20,1,0,0
+12,single,none,Full Wins,102,1000,1,True,True,2,2,2,2,1898,102,0,0,0
+13,single,none,Full Wins,52,1000,1,True,True,2,2,2,2,1948,52,0,0,0
+14,single,none,Partial Wins,142,1000,1,True,True,1,1,1,2,848,142,0,0,0
+15,single,none,Deaths,98,1000,1,False,False,0,0,0,2,-1108,98,1,0,0
+16,single,none,Partial Wins,128,1000,1,True,True,1,1,1,2,862,128,0,0,0
+17,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+18,single,none,Full Wins,212,1000,1,True,True,2,2,2,2,1788,212,0,0,0
+19,single,none,Deaths,154,1000,1,False,False,0,0,0,2,-1164,154,1,0,0
+20,single,none,Partial Wins,90,1000,1,True,True,1,1,1,2,900,90,0,0,0
+21,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+22,single,none,Full Wins,188,1000,1,True,True,2,2,2,2,1812,188,0,0,0
+23,single,none,Partial Wins,25,1000,1,True,True,1,1,1,2,975,25,0,0,0
+24,single,none,Full Wins,207,1000,1,True,True,2,2,2,2,1783,207,0,0,0
+25,single,none,Full Wins,44,1000,1,True,True,2,2,2,2,1956,44,0,0,0
+26,single,none,Partial Wins,96,1000,1,True,True,1,1,1,2,894,96,0,0,0
+27,single,none,Partial Wins,27,1000,1,True,True,1,1,1,2,973,27,0,0,0
+28,single,none,Partial Wins,207,1000,1,True,True,1,1,1,2,783,207,0,0,0
+29,single,none,Full Wins,216,1000,1,True,True,2,2,2,2,1784,216,0,0,0
+30,single,none,Partial Wins,46,1000,1,True,True,1,1,1,2,944,46,0,0,0
+31,single,none,Full Wins,95,1000,1,True,True,2,2,2,2,1905,95,0,0,0
+32,single,none,Deaths,64,1000,1,False,False,0,0,0,2,-1074,64,1,0,0
+33,single,none,Full Wins,110,1000,1,True,True,2,2,2,2,1890,110,0,0,0
+34,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+35,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+36,single,none,Full Wins,54,1000,1,True,True,2,2,2,2,1946,54,0,0,0
+37,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+38,single,none,Full Wins,98,1000,1,True,True,2,2,2,2,1902,98,0,0,0
+39,single,none,Partial Wins,92,1000,1,True,True,1,1,1,2,898,92,0,0,0
+40,single,none,Full Wins,166,1000,1,True,True,2,2,2,2,1834,166,0,0,0
+41,single,none,Full Wins,210,1000,1,True,True,2,2,2,2,1790,210,0,0,0
+42,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+43,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+44,single,none,Partial Wins,58,1000,1,True,True,1,1,1,2,932,58,0,0,0
+45,single,none,Partial Wins,88,1000,1,True,True,1,1,1,2,902,88,0,0,0
+46,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+47,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+48,single,none,Full Wins,142,1000,1,True,True,2,2,2,2,1858,142,0,0,0
+49,single,none,Full Wins,155,1000,1,True,True,2,2,2,2,1845,155,0,0,0
+50,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+51,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+52,single,none,Partial Wins,73,1000,1,True,True,1,1,1,2,917,73,0,0,0
+53,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+54,single,none,Deaths,27,1000,1,False,False,0,0,0,2,-1037,27,1,0,0
+55,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+56,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+57,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+58,single,none,Full Wins,134,1000,1,True,True,2,2,2,2,1866,134,0,0,0
+59,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+60,single,none,Full Wins,253,1000,1,True,True,2,2,2,2,1737,253,0,0,0
+61,single,none,Full Wins,110,1000,1,True,True,2,2,2,2,1890,110,0,0,0
+62,single,none,Full Wins,154,1000,1,True,True,2,2,2,2,1846,154,0,0,0
+63,single,none,Full Wins,120,1000,1,True,True,2,2,2,2,1880,120,0,0,0
+64,single,none,Partial Wins,80,1000,1,True,True,1,1,1,2,910,80,0,0,0
+65,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+66,single,none,Full Wins,19,1000,1,True,True,2,2,2,2,1981,19,0,0,0
+67,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+68,single,none,Full Wins,212,1000,1,True,True,2,2,2,2,1788,212,0,0,0
+69,single,none,Deaths,222,1000,1,False,False,0,0,0,2,-1232,222,1,0,0
+70,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+71,single,none,Full Wins,165,1000,1,True,True,2,2,2,2,1825,165,0,0,0
+72,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+73,single,none,Partial Wins,134,1000,1,True,True,1,1,1,2,856,134,0,0,0
+74,single,none,Partial Wins,186,1000,1,True,True,1,1,1,2,804,186,0,0,0
+75,single,none,Deaths,15,1000,1,False,False,0,0,0,2,-1025,15,1,0,0
+76,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+77,single,none,Partial Wins,147,1000,1,True,True,1,1,1,2,843,147,0,0,0
+78,single,none,Full Wins,148,1000,1,True,True,2,2,2,2,1852,148,0,0,0
+79,single,none,Full Wins,211,1000,1,True,True,2,2,2,2,1779,211,0,0,0
+80,single,none,Partial Wins,128,1000,1,True,True,1,1,1,2,862,128,0,0,0
+81,single,none,Full Wins,112,1000,1,True,True,2,2,2,2,1888,112,0,0,0
+82,single,none,Deaths,109,1000,1,False,False,0,0,0,2,-1109,109,1,0,0
+83,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+84,single,none,Deaths,15,1000,1,False,False,0,0,0,2,-1025,15,1,0,0
+85,single,none,Partial Wins,218,1000,1,True,True,1,1,1,2,772,218,0,0,0
+86,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+87,single,none,Full Wins,34,1000,1,True,True,2,2,2,2,1966,34,0,0,0
+88,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+89,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+90,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+91,single,none,Full Wins,129,1000,1,True,True,2,2,2,2,1871,129,0,0,0
+92,single,none,Full Wins,196,1000,1,True,True,2,2,2,2,1804,196,0,0,0
+93,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+94,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+95,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+96,single,none,Full Wins,66,1000,1,True,True,2,2,2,2,1934,66,0,0,0
+97,single,none,Partial Wins,103,1000,1,True,True,1,1,1,2,897,103,0,0,0
+98,single,none,Partial Wins,150,1000,1,True,True,1,1,1,2,840,150,0,0,0
+99,single,none,Partial Wins,107,1000,1,True,True,1,1,1,2,883,107,0,0,0
+100,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+101,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+102,single,none,Full Wins,162,1000,1,True,True,2,2,2,2,1838,162,0,0,0
+103,single,none,Partial Wins,222,1000,1,True,True,1,1,1,2,768,222,0,0,0
+104,single,none,Partial Wins,151,1000,1,True,True,1,1,1,2,839,151,0,0,0
+105,single,none,Full Wins,168,1000,1,True,True,2,2,2,2,1832,168,0,0,0
+106,single,none,Deaths,12,1000,1,False,False,0,0,0,2,-1012,12,1,0,0
+107,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+108,single,none,Full Wins,160,1000,1,True,True,2,2,2,2,1840,160,0,0,0
+109,single,none,Full Wins,95,1000,1,True,True,2,2,2,2,1895,95,0,0,0
+110,single,none,Partial Wins,209,1000,1,True,True,1,1,1,2,781,209,0,0,0
+111,single,none,Deaths,120,1000,1,False,False,0,0,0,2,-1130,120,1,0,0
+112,single,none,Partial Wins,128,1000,1,True,True,1,1,1,2,862,128,0,0,0
+113,single,none,Full Wins,147,1000,1,True,True,2,2,2,2,1853,147,0,0,0
+114,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+115,single,none,Partial Wins,146,1000,1,True,True,1,1,1,2,844,146,0,0,0
+116,single,none,Partial Wins,236,1000,1,True,True,1,1,1,2,754,236,0,0,0
+117,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+118,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+119,single,none,Full Wins,118,1000,1,True,True,2,2,2,2,1882,118,0,0,0
+120,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+121,single,none,Partial Wins,207,1000,1,True,True,1,1,1,2,783,207,0,0,0
+122,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+123,single,none,Partial Wins,105,1000,1,True,True,1,1,1,2,885,105,0,0,0
+124,single,none,Full Wins,184,1000,1,True,True,2,2,2,2,1816,184,0,0,0
+125,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+126,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+127,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+128,single,none,Full Wins,80,1000,1,True,True,2,2,2,2,1920,80,0,0,0
+129,single,none,Full Wins,239,1000,1,True,True,2,2,2,2,1751,239,0,0,0
+130,single,none,Partial Wins,172,1000,1,True,True,1,1,1,2,818,172,0,0,0
+131,single,none,Full Wins,76,1000,1,True,True,2,2,2,2,1924,76,0,0,0
+132,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+133,single,none,Full Wins,52,1000,1,True,True,2,2,2,2,1948,52,0,0,0
+134,single,none,Full Wins,112,1000,1,True,True,2,2,2,2,1888,112,0,0,0
+135,single,none,Full Wins,112,1000,1,True,True,2,2,2,2,1888,112,0,0,0
+136,single,none,Partial Wins,21,1000,1,True,True,1,1,1,2,979,21,0,0,0
+137,single,none,Full Wins,143,1000,1,True,True,2,2,2,2,1857,143,0,0,0
+138,single,none,Full Wins,209,1000,1,True,True,2,2,2,2,1781,209,0,0,0
+139,single,none,Full Wins,176,1000,1,True,True,2,2,2,2,1814,176,0,0,0
+140,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+141,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+142,single,none,Deaths,77,1000,1,False,False,0,0,0,2,-1087,77,1,0,0
+143,single,none,Partial Wins,136,1000,1,True,True,1,1,1,2,854,136,0,0,0
+144,single,none,Full Wins,146,1000,1,True,True,2,2,2,2,1854,146,0,0,0
+145,single,none,Full Wins,222,1000,1,True,True,2,2,2,2,1768,222,0,0,0
+146,single,none,Full Wins,44,1000,1,True,True,2,2,2,2,1956,44,0,0,0
+147,single,none,Partial Wins,34,1000,1,True,True,1,1,1,2,956,34,0,0,0
+148,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+149,single,none,Partial Wins,213,1000,1,True,True,1,1,1,2,777,213,0,0,0
+150,single,none,Partial Wins,174,1000,1,True,True,1,1,1,2,816,174,0,0,0
+151,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+152,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+153,single,none,Full Wins,54,1000,1,True,True,2,2,2,2,1946,54,0,0,0
+154,single,none,Partial Wins,37,1000,1,True,True,1,1,1,2,963,37,0,0,0
+155,single,none,Partial Wins,114,1000,1,True,True,1,1,1,2,876,114,0,0,0
+156,single,none,Deaths,35,1000,1,False,False,0,0,0,2,-1035,35,1,0,0
+157,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+158,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+159,single,none,Partial Wins,51,1000,1,True,True,1,1,1,2,949,51,0,0,0
+160,single,none,Deaths,71,1000,1,False,False,0,0,0,2,-1081,71,1,0,0
+161,single,none,Full Wins,68,1000,1,True,True,2,2,2,2,1932,68,0,0,0
+162,single,none,Full Wins,167,1000,1,True,True,2,2,2,2,1833,167,0,0,0
+163,single,none,Full Wins,42,1000,1,True,True,2,2,2,2,1948,42,0,0,0
+164,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+165,single,none,Full Wins,67,1000,1,True,True,2,2,2,2,1933,67,0,0,0
+166,single,none,Partial Wins,212,1000,1,True,True,1,1,1,2,778,212,0,0,0
+167,single,none,Full Wins,176,1000,1,True,True,2,2,2,2,1824,176,0,0,0
+168,single,none,Full Wins,78,1000,1,True,True,2,2,2,2,1922,78,0,0,0
+169,single,none,Full Wins,178,1000,1,True,True,2,2,2,2,1822,178,0,0,0
+170,single,none,Deaths,49,1000,1,False,False,0,0,0,2,-1059,49,1,0,0
+171,single,none,Partial Wins,148,1000,1,True,True,1,1,1,2,842,148,0,0,0
+172,single,none,Deaths,52,1000,1,False,False,0,0,0,2,-1062,52,1,0,0
+173,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+174,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+175,single,none,Partial Wins,25,1000,1,True,True,1,1,1,2,975,25,0,0,0
+176,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+177,single,none,Partial Wins,97,1000,1,True,True,1,1,1,2,903,97,0,0,0
+178,single,none,Full Wins,92,1000,1,True,True,2,2,2,2,1908,92,0,0,0
+179,single,none,Full Wins,188,1000,1,True,True,2,2,2,2,1802,188,0,0,0
+180,single,none,Full Wins,64,1000,1,True,True,2,2,2,2,1936,64,0,0,0
+181,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+182,single,none,Partial Wins,136,1000,1,True,True,1,1,1,2,854,136,0,0,0
+183,single,none,Full Wins,111,1000,1,True,True,2,2,2,2,1889,111,0,0,0
+184,single,none,Partial Wins,28,1000,1,True,True,1,1,1,2,962,28,0,0,0
+185,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+186,single,none,Partial Wins,170,1000,1,True,True,1,1,1,2,820,170,0,0,0
+187,single,none,Full Wins,130,1000,1,True,True,2,2,2,2,1870,130,0,0,0
+188,single,none,Full Wins,114,1000,1,True,True,2,2,2,2,1886,114,0,0,0
+189,single,none,Partial Wins,145,1000,1,True,True,1,1,1,2,845,145,0,0,0
+190,single,none,Partial Wins,247,1000,1,True,True,1,1,1,2,743,247,0,0,0
+191,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+192,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+193,single,none,Full Wins,111,1000,1,True,True,2,2,2,2,1879,111,0,0,0
+194,single,none,Partial Wins,181,1000,1,True,True,1,1,1,2,809,181,0,0,0
+195,single,none,Full Wins,118,1000,1,True,True,2,2,2,2,1882,118,0,0,0
+196,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+197,single,none,Full Wins,134,1000,1,True,True,2,2,2,2,1866,134,0,0,0
+198,single,none,Partial Wins,151,1000,1,True,True,1,1,1,2,839,151,0,0,0
+199,single,none,Partial Wins,116,1000,1,True,True,1,1,1,2,874,116,0,0,0
+200,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+201,single,none,Safe Retreats,5,1000,1,True,True,0,0,0,2,-5,5,0,0,0
+202,single,none,Partial Wins,198,1000,1,True,True,1,1,1,2,792,198,0,0,0
+203,single,none,Full Wins,120,1000,1,True,True,2,2,2,2,1870,120,0,0,0
+204,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+205,single,none,Full Wins,92,1000,1,True,True,2,2,2,2,1908,92,0,0,0
+206,single,none,Partial Wins,189,1000,1,True,True,1,1,1,2,801,189,0,0,0
+207,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+208,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+209,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+210,single,none,Partial Wins,128,1000,1,True,True,1,1,1,2,862,128,0,0,0
+211,single,none,Partial Wins,35,1000,1,True,True,1,1,1,2,965,35,0,0,0
+212,single,none,Deaths,116,1000,1,False,False,0,0,0,2,-1126,116,1,0,0
+213,single,none,Partial Wins,180,1000,1,True,True,1,1,1,2,810,180,0,0,0
+214,single,none,Partial Wins,93,1000,1,True,True,1,1,1,2,907,93,0,0,0
+215,single,none,Partial Wins,129,1000,1,True,True,1,1,1,2,861,129,0,0,0
+216,single,none,Full Wins,236,1000,1,True,True,2,2,2,2,1764,236,0,0,0
+217,single,none,Full Wins,163,1000,1,True,True,2,2,2,2,1827,163,0,0,0
+218,single,none,Partial Wins,82,1000,1,True,True,1,1,1,2,908,82,0,0,0
+219,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+220,single,none,Full Wins,32,1000,1,True,True,2,2,2,2,1968,32,0,0,0
+221,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+222,single,none,Deaths,128,1000,1,False,False,0,0,0,2,-1138,128,1,0,0
+223,single,none,Partial Wins,158,1000,1,True,True,1,1,1,2,832,158,0,0,0
+224,single,none,Partial Wins,28,1000,1,True,True,1,1,1,2,972,28,0,0,0
+225,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+226,single,none,Deaths,30,1000,1,False,False,0,0,0,2,-1030,30,1,0,0
+227,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+228,single,none,Safe Retreats,16,1000,1,True,True,0,0,0,2,-16,16,0,0,0
+229,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+230,single,none,Partial Wins,194,1000,1,True,True,1,1,1,2,796,194,0,0,0
+231,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+232,single,none,Partial Wins,51,1000,1,True,True,1,1,1,2,939,51,0,0,0
+233,single,none,Full Wins,142,1000,1,True,True,2,2,2,2,1858,142,0,0,0
+234,single,none,Partial Wins,144,1000,1,True,True,1,1,1,2,846,144,0,0,0
+235,single,none,Deaths,47,1000,1,False,False,0,0,0,2,-1047,47,1,0,0
+236,single,none,Deaths,33,1000,1,False,False,0,0,0,2,-1033,33,1,0,0
+237,single,none,Full Wins,168,1000,1,True,True,2,2,2,2,1832,168,0,0,0
+238,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+239,single,none,Partial Wins,102,1000,1,True,True,1,1,1,2,888,102,0,0,0
+240,single,none,Full Wins,219,1000,1,True,True,2,2,2,2,1771,219,0,0,0
+241,single,none,Partial Wins,116,1000,1,True,True,1,1,1,2,874,116,0,0,0
+242,single,none,Partial Wins,44,1000,1,True,True,1,1,1,2,946,44,0,0,0
+243,single,none,Partial Wins,114,1000,1,True,True,1,1,1,2,876,114,0,0,0
+244,single,none,Partial Wins,141,1000,1,True,True,1,1,1,2,849,141,0,0,0
+245,single,none,Full Wins,93,1000,1,True,True,2,2,2,2,1897,93,0,0,0
+246,single,none,Deaths,20,1000,1,False,False,0,0,0,2,-1020,20,1,0,0
+247,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+248,single,none,Partial Wins,79,1000,1,True,True,1,1,1,2,921,79,0,0,0
+249,single,none,Full Wins,184,1000,1,True,True,2,2,2,2,1816,184,0,0,0
+250,single,none,Partial Wins,144,1000,1,True,True,1,1,1,2,846,144,0,0,0
+251,single,none,Full Wins,146,1000,1,True,True,2,2,2,2,1854,146,0,0,0
+252,single,none,Partial Wins,202,1000,1,True,True,1,1,1,2,788,202,0,0,0
+253,single,none,Partial Wins,112,1000,1,True,True,1,1,1,2,878,112,0,0,0
+254,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+255,single,none,Partial Wins,69,1000,1,True,True,1,1,1,2,921,69,0,0,0
+256,single,none,Partial Wins,190,1000,1,True,True,1,1,1,2,800,190,0,0,0
+257,single,none,Full Wins,106,1000,1,True,True,2,2,2,2,1894,106,0,0,0
+258,single,none,Full Wins,130,1000,1,True,True,2,2,2,2,1870,130,0,0,0
+259,single,none,Safe Retreats,13,1000,1,True,True,0,0,0,2,-13,13,0,0,0
+260,single,none,Full Wins,175,1000,1,True,True,2,2,2,2,1825,175,0,0,0
+261,single,none,Partial Wins,196,1000,1,True,True,1,1,1,2,794,196,0,0,0
+262,single,none,Partial Wins,116,1000,1,True,True,1,1,1,2,874,116,0,0,0
+263,single,none,Safe Retreats,29,1000,1,True,True,0,0,0,2,-39,29,0,0,0
+264,single,none,Full Wins,30,1000,1,True,True,2,2,2,2,1970,30,0,0,0
+265,single,none,Full Wins,97,1000,1,True,True,2,2,2,2,1893,97,0,0,0
+266,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+267,single,none,Full Wins,106,1000,1,True,True,2,2,2,2,1894,106,0,0,0
+268,single,none,Partial Wins,156,1000,1,True,True,1,1,1,2,834,156,0,0,0
+269,single,none,Full Wins,117,1000,1,True,True,2,2,2,2,1883,117,0,0,0
+270,single,none,Partial Wins,214,1000,1,True,True,1,1,1,2,776,214,0,0,0
+271,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+272,single,none,Full Wins,70,1000,1,True,True,2,2,2,2,1930,70,0,0,0
+273,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+274,single,none,Full Wins,162,1000,1,True,True,2,2,2,2,1838,162,0,0,0
+275,single,none,Full Wins,191,1000,1,True,True,2,2,2,2,1799,191,0,0,0
+276,single,none,Full Wins,90,1000,1,True,True,2,2,2,2,1910,90,0,0,0
+277,single,none,Deaths,70,1000,1,False,False,0,0,0,2,-1080,70,1,0,0
+278,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+279,single,none,Partial Wins,156,1000,1,True,True,1,1,1,2,834,156,0,0,0
+280,single,none,Partial Wins,103,1000,1,True,True,1,1,1,2,897,103,0,0,0
+281,single,none,Partial Wins,135,1000,1,True,True,1,1,1,2,855,135,0,0,0
+282,single,none,Partial Wins,187,1000,1,True,True,1,1,1,2,803,187,0,0,0
+283,single,none,Partial Wins,210,1000,1,True,True,1,1,1,2,780,210,0,0,0
+284,single,none,Partial Wins,125,1000,1,True,True,1,1,1,2,865,125,0,0,0
+285,single,none,Partial Wins,120,1000,1,True,True,1,1,1,2,870,120,0,0,0
+286,single,none,Deaths,15,1000,1,False,False,0,0,0,2,-1025,15,1,0,0
+287,single,none,Partial Wins,226,1000,1,True,True,1,1,1,2,764,226,0,0,0
+288,single,none,Partial Wins,177,1000,1,True,True,1,1,1,2,823,177,0,0,0
+289,single,none,Deaths,54,1000,1,False,False,0,0,0,2,-1054,54,1,0,0
+290,single,none,Deaths,120,1000,1,False,False,0,0,0,2,-1130,120,1,0,0
+291,single,none,Full Wins,157,1000,1,True,True,2,2,2,2,1833,157,0,0,0
+292,single,none,Partial Wins,114,1000,1,True,True,1,1,1,2,876,114,0,0,0
+293,single,none,Full Wins,124,1000,1,True,True,2,2,2,2,1876,124,0,0,0
+294,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+295,single,none,Partial Wins,180,1000,1,True,True,1,1,1,2,810,180,0,0,0
+296,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+297,single,none,Full Wins,26,1000,1,True,True,2,2,2,2,1974,26,0,0,0
+298,single,none,Full Wins,112,1000,1,True,True,2,2,2,2,1888,112,0,0,0
+299,single,none,Deaths,28,1000,1,False,False,0,0,0,2,-1028,28,1,0,0
+300,single,none,Partial Wins,99,1000,1,True,True,1,1,1,2,891,99,0,0,0
+301,single,none,Full Wins,45,1000,1,True,True,2,2,2,2,1945,45,0,0,0
+302,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+303,single,none,Partial Wins,175,1000,1,True,True,1,1,1,2,815,175,0,0,0
+304,single,none,Deaths,157,1000,1,False,False,0,0,0,2,-1157,157,1,0,0
+305,single,none,Full Wins,186,1000,1,True,True,2,2,2,2,1814,186,0,0,0
+306,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+307,single,none,Partial Wins,186,1000,1,True,True,1,1,1,2,804,186,0,0,0
+308,single,none,Partial Wins,248,1000,1,True,True,1,1,1,2,742,248,0,0,0
+309,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+310,single,none,Full Wins,96,1000,1,True,True,2,2,2,2,1904,96,0,0,0
+311,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+312,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+313,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+314,single,none,Full Wins,124,1000,1,True,True,2,2,2,2,1876,124,0,0,0
+315,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+316,single,none,Full Wins,67,1000,1,True,True,2,2,2,2,1933,67,0,0,0
+317,single,none,Full Wins,148,1000,1,True,True,2,2,2,2,1852,148,0,0,0
+318,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+319,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+320,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+321,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+322,single,none,Full Wins,211,1000,1,True,True,2,2,2,2,1779,211,0,0,0
+323,single,none,Full Wins,177,1000,1,True,True,2,2,2,2,1813,177,0,0,0
+324,single,none,Partial Wins,148,1000,1,True,True,1,1,1,2,842,148,0,0,0
+325,single,none,Partial Wins,204,1000,1,True,True,1,1,1,2,786,204,0,0,0
+326,single,none,Partial Wins,190,1000,1,True,True,1,1,1,2,800,190,0,0,0
+327,single,none,Partial Wins,118,1000,1,True,True,1,1,1,2,872,118,0,0,0
+328,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+329,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+330,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+331,single,none,Partial Wins,206,1000,1,True,True,1,1,1,2,784,206,0,0,0
+332,single,none,Partial Wins,138,1000,1,True,True,1,1,1,2,852,138,0,0,0
+333,single,none,Partial Wins,43,1000,1,True,True,1,1,1,2,957,43,0,0,0
+334,single,none,Partial Wins,164,1000,1,True,True,1,1,1,2,826,164,0,0,0
+335,single,none,Full Wins,178,1000,1,True,True,2,2,2,2,1822,178,0,0,0
+336,single,none,Full Wins,145,1000,1,True,True,2,2,2,2,1855,145,0,0,0
+337,single,none,Partial Wins,158,1000,1,True,True,1,1,1,2,832,158,0,0,0
+338,single,none,Full Wins,88,1000,1,True,True,2,2,2,2,1912,88,0,0,0
+339,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+340,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+341,single,none,Deaths,15,1000,1,False,False,0,0,0,2,-1015,15,1,0,0
+342,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+343,single,none,Partial Wins,54,1000,1,True,True,1,1,1,2,936,54,0,0,0
+344,single,none,Partial Wins,160,1000,1,True,True,1,1,1,2,830,160,0,0,0
+345,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+346,single,none,Partial Wins,226,1000,1,True,True,1,1,1,2,764,226,0,0,0
+347,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+348,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+349,single,none,Full Wins,149,1000,1,True,True,2,2,2,2,1841,149,0,0,0
+350,single,none,Full Wins,96,1000,1,True,True,2,2,2,2,1904,96,0,0,0
+351,single,none,Partial Wins,214,1000,1,True,True,1,1,1,2,776,214,0,0,0
+352,single,none,Full Wins,76,1000,1,True,True,2,2,2,2,1924,76,0,0,0
+353,single,none,Full Wins,79,1000,1,True,True,2,2,2,2,1921,79,0,0,0
+354,single,none,Safe Retreats,12,1000,1,True,True,0,0,0,2,-12,12,0,0,0
+355,single,none,Deaths,52,1000,1,False,False,0,0,0,2,-1062,52,1,0,0
+356,single,none,Full Wins,80,1000,1,True,True,2,2,2,2,1920,80,0,0,0
+357,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+358,single,none,Deaths,66,1000,1,False,False,0,0,0,2,-1076,66,1,0,0
+359,single,none,Deaths,3,1000,1,False,False,0,0,0,2,-1003,3,1,0,0
+360,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+361,single,none,Partial Wins,98,1000,1,True,True,1,1,1,2,892,98,0,0,0
+362,single,none,Partial Wins,108,1000,1,True,True,1,1,1,2,882,108,0,0,0
+363,single,none,Full Wins,58,1000,1,True,True,2,2,2,2,1942,58,0,0,0
+364,single,none,Partial Wins,218,1000,1,True,True,1,1,1,2,772,218,0,0,0
+365,single,none,Full Wins,181,1000,1,True,True,2,2,2,2,1819,181,0,0,0
+366,single,none,Partial Wins,125,1000,1,True,True,1,1,1,2,865,125,0,0,0
+367,single,none,Full Wins,85,1000,1,True,True,2,2,2,2,1915,85,0,0,0
+368,single,none,Full Wins,228,1000,1,True,True,2,2,2,2,1772,228,0,0,0
+369,single,none,Full Wins,26,1000,1,True,True,2,2,2,2,1974,26,0,0,0
+370,single,none,Full Wins,192,1000,1,True,True,2,2,2,2,1808,192,0,0,0
+371,single,none,Full Wins,134,1000,1,True,True,2,2,2,2,1866,134,0,0,0
+372,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+373,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+374,single,none,Full Wins,94,1000,1,True,True,2,2,2,2,1906,94,0,0,0
+375,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+376,single,none,Deaths,29,1000,1,False,False,0,0,0,2,-1029,29,1,0,0
+377,single,none,Partial Wins,174,1000,1,True,True,1,1,1,2,816,174,0,0,0
+378,single,none,Partial Wins,16,1000,1,True,True,1,1,1,2,984,16,0,0,0
+379,single,none,Partial Wins,153,1000,1,True,True,1,1,1,2,837,153,0,0,0
+380,single,none,Full Wins,65,1000,1,True,True,2,2,2,2,1925,65,0,0,0
+381,single,none,Partial Wins,36,1000,1,True,True,1,1,1,2,954,36,0,0,0
+382,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+383,single,none,Partial Wins,49,1000,1,True,True,1,1,1,2,951,49,0,0,0
+384,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+385,single,none,Partial Wins,32,1000,1,True,True,1,1,1,2,958,32,0,0,0
+386,single,none,Partial Wins,190,1000,1,True,True,1,1,1,2,800,190,0,0,0
+387,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+388,single,none,Full Wins,215,1000,1,True,True,2,2,2,2,1775,215,0,0,0
+389,single,none,Full Wins,102,1000,1,True,True,2,2,2,2,1898,102,0,0,0
+390,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+391,single,none,Partial Wins,108,1000,1,True,True,1,1,1,2,882,108,0,0,0
+392,single,none,Partial Wins,176,1000,1,True,True,1,1,1,2,814,176,0,0,0
+393,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+394,single,none,Full Wins,220,1000,1,True,True,2,2,2,2,1780,220,0,0,0
+395,single,none,Full Wins,119,1000,1,True,True,2,2,2,2,1871,119,0,0,0
+396,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+397,single,none,Partial Wins,244,1000,1,True,True,1,1,1,2,746,244,0,0,0
+398,single,none,Partial Wins,136,1000,1,True,True,1,1,1,2,854,136,0,0,0
+399,single,none,Full Wins,158,1000,1,True,True,2,2,2,2,1832,158,0,0,0
+400,single,none,Partial Wins,224,1000,1,True,True,1,1,1,2,766,224,0,0,0
+401,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+402,single,none,Safe Retreats,12,1000,1,True,True,0,0,0,2,-12,12,0,0,0
+403,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+404,single,none,Partial Wins,69,1000,1,True,True,1,1,1,2,921,69,0,0,0
+405,single,none,Partial Wins,205,1000,1,True,True,1,1,1,2,785,205,0,0,0
+406,single,none,Partial Wins,84,1000,1,True,True,1,1,1,2,906,84,0,0,0
+407,single,none,Partial Wins,198,1000,1,True,True,1,1,1,2,792,198,0,0,0
+408,single,none,Deaths,99,1000,1,False,False,0,0,0,2,-1109,99,1,0,0
+409,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+410,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+411,single,none,Partial Wins,86,1000,1,True,True,1,1,1,2,904,86,0,0,0
+412,single,none,Partial Wins,86,1000,1,True,True,1,1,1,2,904,86,0,0,0
+413,single,none,Partial Wins,31,1000,1,True,True,1,1,1,2,959,31,0,0,0
+414,single,none,Full Wins,124,1000,1,True,True,2,2,2,2,1876,124,0,0,0
+415,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+416,single,none,Deaths,75,1000,1,False,False,0,0,0,2,-1085,75,1,0,0
+417,single,none,Full Wins,183,1000,1,True,True,2,2,2,2,1807,183,0,0,0
+418,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+419,single,none,Partial Wins,36,1000,1,True,True,1,1,1,2,964,36,0,0,0
+420,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+421,single,none,Full Wins,117,1000,1,True,True,2,2,2,2,1873,117,0,0,0
+422,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+423,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+424,single,none,Full Wins,104,1000,1,True,True,2,2,2,2,1896,104,0,0,0
+425,single,none,Deaths,45,1000,1,False,False,0,0,0,2,-1055,45,1,0,0
+426,single,none,Full Wins,26,1000,1,True,True,2,2,2,2,1974,26,0,0,0
+427,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+428,single,none,Partial Wins,49,1000,1,True,True,1,1,1,2,951,49,0,0,0
+429,single,none,Partial Wins,108,1000,1,True,True,1,1,1,2,882,108,0,0,0
+430,single,none,Full Wins,186,1000,1,True,True,2,2,2,2,1814,186,0,0,0
+431,single,none,Full Wins,56,1000,1,True,True,2,2,2,2,1944,56,0,0,0
+432,single,none,Full Wins,198,1000,1,True,True,2,2,2,2,1802,198,0,0,0
+433,single,none,Deaths,19,1000,1,False,False,0,0,0,2,-1019,19,1,0,0
+434,single,none,Full Wins,141,1000,1,True,True,2,2,2,2,1859,141,0,0,0
+435,single,none,Deaths,48,1000,1,False,False,0,0,0,2,-1048,48,1,0,0
+436,single,none,Partial Wins,225,1000,1,True,True,1,1,1,2,765,225,0,0,0
+437,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+438,single,none,Full Wins,158,1000,1,True,True,2,2,2,2,1842,158,0,0,0
+439,single,none,Full Wins,118,1000,1,True,True,2,2,2,2,1882,118,0,0,0
+440,single,none,Full Wins,54,1000,1,True,True,2,2,2,2,1946,54,0,0,0
+441,single,none,Full Wins,209,1000,1,True,True,2,2,2,2,1781,209,0,0,0
+442,single,none,Partial Wins,11,1000,1,True,True,1,1,1,2,989,11,0,0,0
+443,single,none,Partial Wins,200,1000,1,True,True,1,1,1,2,790,200,0,0,0
+444,single,none,Full Wins,197,1000,1,True,True,2,2,2,2,1793,197,0,0,0
+445,single,none,Full Wins,124,1000,1,True,True,2,2,2,2,1876,124,0,0,0
+446,single,none,Full Wins,16,1000,1,True,True,2,2,2,2,1984,16,0,0,0
+447,single,none,Full Wins,166,1000,1,True,True,2,2,2,2,1834,166,0,0,0
+448,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+449,single,none,Safe Retreats,16,1000,1,True,True,0,0,0,2,-16,16,0,0,0
+450,single,none,Partial Wins,165,1000,1,True,True,1,1,1,2,825,165,0,0,0
+451,single,none,Partial Wins,140,1000,1,True,True,1,1,1,2,860,140,0,0,0
+452,single,none,Full Wins,226,1000,1,True,True,2,2,2,2,1774,226,0,0,0
+453,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+454,single,none,Full Wins,174,1000,1,True,True,2,2,2,2,1826,174,0,0,0
+455,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+456,single,none,Full Wins,36,1000,1,True,True,2,2,2,2,1964,36,0,0,0
+457,single,none,Full Wins,203,1000,1,True,True,2,2,2,2,1787,203,0,0,0
+458,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+459,single,none,Deaths,232,1000,1,False,False,0,0,0,2,-1242,232,1,0,0
+460,single,none,Full Wins,36,1000,1,True,True,2,2,2,2,1964,36,0,0,0
+461,single,none,Partial Wins,194,1000,1,True,True,1,1,1,2,796,194,0,0,0
+462,single,none,Full Wins,214,1000,1,True,True,2,2,2,2,1786,214,0,0,0
+463,single,none,Full Wins,173,1000,1,True,True,2,2,2,2,1817,173,0,0,0
+464,single,none,Full Wins,184,1000,1,True,True,2,2,2,2,1816,184,0,0,0
+465,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+466,single,none,Full Wins,162,1000,1,True,True,2,2,2,2,1838,162,0,0,0
+467,single,none,Partial Wins,206,1000,1,True,True,1,1,1,2,784,206,0,0,0
+468,single,none,Full Wins,112,1000,1,True,True,2,2,2,2,1888,112,0,0,0
+469,single,none,Partial Wins,53,1000,1,True,True,1,1,1,2,947,53,0,0,0
+470,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+471,single,none,Deaths,12,1000,1,False,False,0,0,0,2,-1012,12,1,0,0
+472,single,none,Full Wins,187,1000,1,True,True,2,2,2,2,1803,187,0,0,0
+473,single,none,Partial Wins,122,1000,1,True,True,1,1,1,2,868,122,0,0,0
+474,single,none,Full Wins,61,1000,1,True,True,2,2,2,2,1939,61,0,0,0
+475,single,none,Partial Wins,226,1000,1,True,True,1,1,1,2,764,226,0,0,0
+476,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+477,single,none,Full Wins,202,1000,1,True,True,2,2,2,2,1798,202,0,0,0
+478,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+479,single,none,Full Wins,152,1000,1,True,True,2,2,2,2,1848,152,0,0,0
+480,single,none,Full Wins,146,1000,1,True,True,2,2,2,2,1854,146,0,0,0
+481,single,none,Full Wins,39,1000,1,True,True,2,2,2,2,1961,39,0,0,0
+482,single,none,Deaths,58,1000,1,False,False,0,0,0,2,-1058,58,1,0,0
+483,single,none,Deaths,53,1000,1,False,False,0,0,0,2,-1053,53,1,0,0
+484,single,none,Partial Wins,112,1000,1,True,True,1,1,1,2,878,112,0,0,0
+485,single,none,Full Wins,72,1000,1,True,True,2,2,2,2,1928,72,0,0,0
+486,single,none,Full Wins,136,1000,1,True,True,2,2,2,2,1864,136,0,0,0
+487,single,none,Deaths,67,1000,1,False,False,0,0,0,2,-1077,67,1,0,0
+488,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+489,single,none,Partial Wins,51,1000,1,True,True,1,1,1,2,949,51,0,0,0
+490,single,none,Full Wins,229,1000,1,True,True,2,2,2,2,1761,229,0,0,0
+491,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+492,single,none,Partial Wins,126,1000,1,True,True,1,1,1,2,864,126,0,0,0
+493,single,none,Full Wins,102,1000,1,True,True,2,2,2,2,1898,102,0,0,0
+494,single,none,Full Wins,82,1000,1,True,True,2,2,2,2,1918,82,0,0,0
+495,single,none,Partial Wins,140,1000,1,True,True,1,1,1,2,850,140,0,0,0
+496,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+497,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+498,single,none,Full Wins,192,1000,1,True,True,2,2,2,2,1808,192,0,0,0
+499,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+500,single,none,Full Wins,100,1000,1,True,True,2,2,2,2,1900,100,0,0,0
+501,single,none,Full Wins,217,1000,1,True,True,2,2,2,2,1773,217,0,0,0
+502,single,none,Full Wins,101,1000,1,True,True,2,2,2,2,1889,101,0,0,0
+503,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+504,single,none,Partial Wins,31,1000,1,True,True,1,1,1,2,969,31,0,0,0
+505,single,none,Full Wins,197,1000,1,True,True,2,2,2,2,1793,197,0,0,0
+506,single,none,Partial Wins,201,1000,1,True,True,1,1,1,2,789,201,0,0,0
+507,single,none,Full Wins,133,1000,1,True,True,2,2,2,2,1857,133,0,0,0
+508,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+509,single,none,Full Wins,163,1000,1,True,True,2,2,2,2,1827,163,0,0,0
+510,single,none,Full Wins,140,1000,1,True,True,2,2,2,2,1860,140,0,0,0
+511,single,none,Partial Wins,174,1000,1,True,True,1,1,1,2,816,174,0,0,0
+512,single,none,Partial Wins,14,1000,1,True,True,1,1,1,2,986,14,0,0,0
+513,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+514,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+515,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+516,single,none,Full Wins,78,1000,1,True,True,2,2,2,2,1922,78,0,0,0
+517,single,none,Partial Wins,224,1000,1,True,True,1,1,1,2,766,224,0,0,0
+518,single,none,Full Wins,142,1000,1,True,True,2,2,2,2,1858,142,0,0,0
+519,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+520,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+521,single,none,Deaths,10,1000,1,False,False,0,0,0,2,-1010,10,1,0,0
+522,single,none,Deaths,8,1000,1,False,False,0,0,0,2,-1008,8,1,0,0
+523,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+524,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+525,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+526,single,none,Deaths,37,1000,1,False,False,0,0,0,2,-1047,37,1,0,0
+527,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+528,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+529,single,none,Partial Wins,174,1000,1,True,True,1,1,1,2,816,174,0,0,0
+530,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+531,single,none,Partial Wins,114,1000,1,True,True,1,1,1,2,876,114,0,0,0
+532,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+533,single,none,Full Wins,181,1000,1,True,True,2,2,2,2,1809,181,0,0,0
+534,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+535,single,none,Partial Wins,244,1000,1,True,True,1,1,1,2,746,244,0,0,0
+536,single,none,Deaths,30,1000,1,False,False,0,0,0,2,-1030,30,1,0,0
+537,single,none,Partial Wins,130,1000,1,True,True,1,1,1,2,860,130,0,0,0
+538,single,none,Full Wins,90,1000,1,True,True,2,2,2,2,1910,90,0,0,0
+539,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+540,single,none,Partial Wins,191,1000,1,True,True,1,1,1,2,799,191,0,0,0
+541,single,none,Partial Wins,119,1000,1,True,True,1,1,1,2,871,119,0,0,0
+542,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+543,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+544,single,none,Full Wins,166,1000,1,True,True,2,2,2,2,1834,166,0,0,0
+545,single,none,Partial Wins,58,1000,1,True,True,1,1,1,2,932,58,0,0,0
+546,single,none,Partial Wins,159,1000,1,True,True,1,1,1,2,831,159,0,0,0
+547,single,none,Partial Wins,131,1000,1,True,True,1,1,1,2,859,131,0,0,0
+548,single,none,Full Wins,106,1000,1,True,True,2,2,2,2,1894,106,0,0,0
+549,single,none,Partial Wins,206,1000,1,True,True,1,1,1,2,784,206,0,0,0
+550,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+551,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+552,single,none,Full Wins,121,1000,1,True,True,2,2,2,2,1879,121,0,0,0
+553,single,none,Partial Wins,206,1000,1,True,True,1,1,1,2,784,206,0,0,0
+554,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+555,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+556,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+557,single,none,Full Wins,163,1000,1,True,True,2,2,2,2,1837,163,0,0,0
+558,single,none,Deaths,94,1000,1,False,False,0,0,0,2,-1104,94,1,0,0
+559,single,none,Safe Retreats,5,1000,1,True,True,0,0,0,2,-5,5,0,0,0
+560,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+561,single,none,Partial Wins,11,1000,1,True,True,1,1,1,2,989,11,0,0,0
+562,single,none,Partial Wins,99,1000,1,True,True,1,1,1,2,891,99,0,0,0
+563,single,none,Partial Wins,78,1000,1,True,True,1,1,1,2,912,78,0,0,0
+564,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+565,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+566,single,none,Partial Wins,123,1000,1,True,True,1,1,1,2,867,123,0,0,0
+567,single,none,Deaths,29,1000,1,False,False,0,0,0,2,-1029,29,1,0,0
+568,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+569,single,none,Deaths,229,1000,1,False,False,0,0,0,2,-1239,229,1,0,0
+570,single,none,Full Wins,51,1000,1,True,True,2,2,2,2,1949,51,0,0,0
+571,single,none,Partial Wins,222,1000,1,True,True,1,1,1,2,768,222,0,0,0
+572,single,none,Full Wins,92,1000,1,True,True,2,2,2,2,1908,92,0,0,0
+573,single,none,Partial Wins,230,1000,1,True,True,1,1,1,2,760,230,0,0,0
+574,single,none,Full Wins,42,1000,1,True,True,2,2,2,2,1958,42,0,0,0
+575,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+576,single,none,Partial Wins,232,1000,1,True,True,1,1,1,2,758,232,0,0,0
+577,single,none,Partial Wins,142,1000,1,True,True,1,1,1,2,848,142,0,0,0
+578,single,none,Partial Wins,75,1000,1,True,True,1,1,1,2,915,75,0,0,0
+579,single,none,Full Wins,88,1000,1,True,True,2,2,2,2,1912,88,0,0,0
+580,single,none,Full Wins,166,1000,1,True,True,2,2,2,2,1834,166,0,0,0
+581,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+582,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+583,single,none,Full Wins,82,1000,1,True,True,2,2,2,2,1918,82,0,0,0
+584,single,none,Safe Retreats,20,1000,1,True,True,0,0,0,2,-20,20,0,0,0
+585,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+586,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+587,single,none,Full Wins,121,1000,1,True,True,2,2,2,2,1869,121,0,0,0
+588,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+589,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+590,single,none,Partial Wins,167,1000,1,True,True,1,1,1,2,823,167,0,0,0
+591,single,none,Full Wins,179,1000,1,True,True,2,2,2,2,1821,179,0,0,0
+592,single,none,Full Wins,200,1000,1,True,True,2,2,2,2,1790,200,0,0,0
+593,single,none,Deaths,21,1000,1,False,False,0,0,0,2,-1021,21,1,0,0
+594,single,none,Partial Wins,176,1000,1,True,True,1,1,1,2,814,176,0,0,0
+595,single,none,Full Wins,92,1000,1,True,True,2,2,2,2,1908,92,0,0,0
+596,single,none,Partial Wins,155,1000,1,True,True,1,1,1,2,835,155,0,0,0
+597,single,none,Full Wins,182,1000,1,True,True,2,2,2,2,1818,182,0,0,0
+598,single,none,Full Wins,200,1000,1,True,True,2,2,2,2,1800,200,0,0,0
+599,single,none,Full Wins,64,1000,1,True,True,2,2,2,2,1936,64,0,0,0
+600,single,none,Full Wins,202,1000,1,True,True,2,2,2,2,1798,202,0,0,0
+601,single,none,Full Wins,212,1000,1,True,True,2,2,2,2,1788,212,0,0,0
+602,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+603,single,none,Full Wins,94,1000,1,True,True,2,2,2,2,1906,94,0,0,0
+604,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+605,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+606,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+607,single,none,Full Wins,197,1000,1,True,True,2,2,2,2,1793,197,0,0,0
+608,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+609,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+610,single,none,Deaths,29,1000,1,False,False,0,0,0,2,-1029,29,1,0,0
+611,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+612,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+613,single,none,Partial Wins,142,1000,1,True,True,1,1,1,2,848,142,0,0,0
+614,single,none,Full Wins,142,1000,1,True,True,2,2,2,2,1858,142,0,0,0
+615,single,none,Full Wins,122,1000,1,True,True,2,2,2,2,1878,122,0,0,0
+616,single,none,Full Wins,115,1000,1,True,True,2,2,2,2,1885,115,0,0,0
+617,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+618,single,none,Partial Wins,176,1000,1,True,True,1,1,1,2,814,176,0,0,0
+619,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+620,single,none,Full Wins,13,1000,1,True,True,2,2,2,2,1987,13,0,0,0
+621,single,none,Full Wins,186,1000,1,True,True,2,2,2,2,1814,186,0,0,0
+622,single,none,Deaths,83,1000,1,False,False,0,0,0,2,-1093,83,1,0,0
+623,single,none,Deaths,101,1000,1,False,False,0,0,0,2,-1111,101,1,0,0
+624,single,none,Full Wins,46,1000,1,True,True,2,2,2,2,1954,46,0,0,0
+625,single,none,Deaths,95,1000,1,False,False,0,0,0,2,-1105,95,1,0,0
+626,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+627,single,none,Full Wins,86,1000,1,True,True,2,2,2,2,1914,86,0,0,0
+628,single,none,Partial Wins,222,1000,1,True,True,1,1,1,2,768,222,0,0,0
+629,single,none,Partial Wins,113,1000,1,True,True,1,1,1,2,877,113,0,0,0
+630,single,none,Full Wins,18,1000,1,True,True,2,2,2,2,1982,18,0,0,0
+631,single,none,Deaths,168,1000,1,False,False,0,0,0,2,-1178,168,1,0,0
+632,single,none,Partial Wins,58,1000,1,True,True,1,1,1,2,932,58,0,0,0
+633,single,none,Full Wins,104,1000,1,True,True,2,2,2,2,1886,104,0,0,0
+634,single,none,Full Wins,217,1000,1,True,True,2,2,2,2,1773,217,0,0,0
+635,single,none,Full Wins,159,1000,1,True,True,2,2,2,2,1831,159,0,0,0
+636,single,none,Partial Wins,44,1000,1,True,True,1,1,1,2,946,44,0,0,0
+637,single,none,Deaths,82,1000,1,False,False,0,0,0,2,-1092,82,1,0,0
+638,single,none,Partial Wins,118,1000,1,True,True,1,1,1,2,872,118,0,0,0
+639,single,none,Full Wins,108,1000,1,True,True,2,2,2,2,1892,108,0,0,0
+640,single,none,Deaths,21,1000,1,False,False,0,0,0,2,-1021,21,1,0,0
+641,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+642,single,none,Safe Retreats,18,1000,1,True,True,0,0,0,2,-18,18,0,0,0
+643,single,none,Partial Wins,62,1000,1,True,True,1,1,1,2,928,62,0,0,0
+644,single,none,Partial Wins,170,1000,1,True,True,1,1,1,2,820,170,0,0,0
+645,single,none,Partial Wins,34,1000,1,True,True,1,1,1,2,956,34,0,0,0
+646,single,none,Full Wins,136,1000,1,True,True,2,2,2,2,1864,136,0,0,0
+647,single,none,Partial Wins,198,1000,1,True,True,1,1,1,2,792,198,0,0,0
+648,single,none,Partial Wins,90,1000,1,True,True,1,1,1,2,900,90,0,0,0
+649,single,none,Full Wins,80,1000,1,True,True,2,2,2,2,1920,80,0,0,0
+650,single,none,Partial Wins,140,1000,1,True,True,1,1,1,2,850,140,0,0,0
+651,single,none,Deaths,154,1000,1,False,False,0,0,0,2,-1164,154,1,0,0
+652,single,none,Partial Wins,194,1000,1,True,True,1,1,1,2,796,194,0,0,0
+653,single,none,Full Wins,120,1000,1,True,True,2,2,2,2,1880,120,0,0,0
+654,single,none,Full Wins,188,1000,1,True,True,2,2,2,2,1812,188,0,0,0
+655,single,none,Deaths,19,1000,1,False,False,0,0,0,2,-1019,19,1,0,0
+656,single,none,Full Wins,202,1000,1,True,True,2,2,2,2,1798,202,0,0,0
+657,single,none,Full Wins,206,1000,1,True,True,2,2,2,2,1784,206,0,0,0
+658,single,none,Safe Retreats,12,1000,1,True,True,0,0,0,2,-12,12,0,0,0
+659,single,none,Partial Wins,112,1000,1,True,True,1,1,1,2,878,112,0,0,0
+660,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+661,single,none,Partial Wins,200,1000,1,True,True,1,1,1,2,790,200,0,0,0
+662,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+663,single,none,Full Wins,114,1000,1,True,True,2,2,2,2,1886,114,0,0,0
+664,single,none,Partial Wins,92,1000,1,True,True,1,1,1,2,898,92,0,0,0
+665,single,none,Partial Wins,48,1000,1,True,True,1,1,1,2,942,48,0,0,0
+666,single,none,Safe Retreats,16,1000,1,True,True,0,0,0,2,-16,16,0,0,0
+667,single,none,Partial Wins,140,1000,1,True,True,1,1,1,2,850,140,0,0,0
+668,single,none,Partial Wins,222,1000,1,True,True,1,1,1,2,768,222,0,0,0
+669,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+670,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+671,single,none,Partial Wins,162,1000,1,True,True,1,1,1,2,828,162,0,0,0
+672,single,none,Partial Wins,211,1000,1,True,True,1,1,1,2,779,211,0,0,0
+673,single,none,Deaths,187,1000,1,False,False,0,0,0,2,-1197,187,1,0,0
+674,single,none,Full Wins,54,1000,1,True,True,2,2,2,2,1946,54,0,0,0
+675,single,none,Full Wins,143,1000,1,True,True,2,2,2,2,1857,143,0,0,0
+676,single,none,Full Wins,41,1000,1,True,True,2,2,2,2,1959,41,0,0,0
+677,single,none,Partial Wins,138,1000,1,True,True,1,1,1,2,852,138,0,0,0
+678,single,none,Partial Wins,118,1000,1,True,True,1,1,1,2,872,118,0,0,0
+679,single,none,Partial Wins,47,1000,1,True,True,1,1,1,2,953,47,0,0,0
+680,single,none,Full Wins,100,1000,1,True,True,2,2,2,2,1900,100,0,0,0
+681,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+682,single,none,Full Wins,45,1000,1,True,True,2,2,2,2,1945,45,0,0,0
+683,single,none,Partial Wins,82,1000,1,True,True,1,1,1,2,908,82,0,0,0
+684,single,none,Partial Wins,66,1000,1,True,True,1,1,1,2,924,66,0,0,0
+685,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+686,single,none,Partial Wins,186,1000,1,True,True,1,1,1,2,804,186,0,0,0
+687,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+688,single,none,Full Wins,146,1000,1,True,True,2,2,2,2,1854,146,0,0,0
+689,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+690,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+691,single,none,Full Wins,94,1000,1,True,True,2,2,2,2,1906,94,0,0,0
+692,single,none,Partial Wins,158,1000,1,True,True,1,1,1,2,832,158,0,0,0
+693,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+694,single,none,Partial Wins,175,1000,1,True,True,1,1,1,2,815,175,0,0,0
+695,single,none,Partial Wins,200,1000,1,True,True,1,1,1,2,790,200,0,0,0
+696,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+697,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+698,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+699,single,none,Partial Wins,244,1000,1,True,True,1,1,1,2,746,244,0,0,0
+700,single,none,Full Wins,68,1000,1,True,True,2,2,2,2,1932,68,0,0,0
+701,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+702,single,none,Full Wins,102,1000,1,True,True,2,2,2,2,1898,102,0,0,0
+703,single,none,Full Wins,172,1000,1,True,True,2,2,2,2,1818,172,0,0,0
+704,single,none,Partial Wins,171,1000,1,True,True,1,1,1,2,819,171,0,0,0
+705,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+706,single,none,Partial Wins,60,1000,1,True,True,1,1,1,2,930,60,0,0,0
+707,single,none,Partial Wins,201,1000,1,True,True,1,1,1,2,789,201,0,0,0
+708,single,none,Partial Wins,188,1000,1,True,True,1,1,1,2,802,188,0,0,0
+709,single,none,Deaths,40,1000,1,False,False,0,0,0,2,-1040,40,1,0,0
+710,single,none,Full Wins,54,1000,1,True,True,2,2,2,2,1946,54,0,0,0
+711,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+712,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+713,single,none,Full Wins,144,1000,1,True,True,2,2,2,2,1856,144,0,0,0
+714,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+715,single,none,Full Wins,220,1000,1,True,True,2,2,2,2,1780,220,0,0,0
+716,single,none,Full Wins,74,1000,1,True,True,2,2,2,2,1926,74,0,0,0
+717,single,none,Partial Wins,186,1000,1,True,True,1,1,1,2,804,186,0,0,0
+718,single,none,Deaths,172,1000,1,False,False,0,0,0,2,-1182,172,1,0,0
+719,single,none,Full Wins,20,1000,1,True,True,2,2,2,2,1980,20,0,0,0
+720,single,none,Full Wins,78,1000,1,True,True,2,2,2,2,1922,78,0,0,0
+721,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+722,single,none,Partial Wins,104,1000,1,True,True,1,1,1,2,886,104,0,0,0
+723,single,none,Full Wins,13,1000,1,True,True,2,2,2,2,1987,13,0,0,0
+724,single,none,Partial Wins,100,1000,1,True,True,1,1,1,2,890,100,0,0,0
+725,single,none,Safe Retreats,13,1000,1,True,True,0,0,0,2,-13,13,0,0,0
+726,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+727,single,none,Deaths,29,1000,1,False,False,0,0,0,2,-1029,29,1,0,0
+728,single,none,Full Wins,108,1000,1,True,True,2,2,2,2,1892,108,0,0,0
+729,single,none,Deaths,66,1000,1,False,False,0,0,0,2,-1076,66,1,0,0
+730,single,none,Full Wins,120,1000,1,True,True,2,2,2,2,1880,120,0,0,0
+731,single,none,Full Wins,183,1000,1,True,True,2,2,2,2,1807,183,0,0,0
+732,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+733,single,none,Full Wins,222,1000,1,True,True,2,2,2,2,1778,222,0,0,0
+734,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+735,single,none,Partial Wins,65,1000,1,True,True,1,1,1,2,935,65,0,0,0
+736,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+737,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+738,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+739,single,none,Partial Wins,120,1000,1,True,True,1,1,1,2,870,120,0,0,0
+740,single,none,Partial Wins,123,1000,1,True,True,1,1,1,2,877,123,0,0,0
+741,single,none,Full Wins,143,1000,1,True,True,2,2,2,2,1857,143,0,0,0
+742,single,none,Full Wins,188,1000,1,True,True,2,2,2,2,1802,188,0,0,0
+743,single,none,Deaths,102,1000,1,False,False,0,0,0,2,-1102,102,1,0,0
+744,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+745,single,none,Partial Wins,11,1000,1,True,True,1,1,1,2,989,11,0,0,0
+746,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+747,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+748,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+749,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+750,single,none,Full Wins,192,1000,1,True,True,2,2,2,2,1808,192,0,0,0
+751,single,none,Full Wins,68,1000,1,True,True,2,2,2,2,1932,68,0,0,0
+752,single,none,Partial Wins,206,1000,1,True,True,1,1,1,2,784,206,0,0,0
+753,single,none,Partial Wins,64,1000,1,True,True,1,1,1,2,926,64,0,0,0
+754,single,none,Partial Wins,130,1000,1,True,True,1,1,1,2,860,130,0,0,0
+755,single,none,Partial Wins,216,1000,1,True,True,1,1,1,2,774,216,0,0,0
+756,single,none,Safe Retreats,16,1000,1,True,True,0,0,0,2,-16,16,0,0,0
+757,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+758,single,none,Full Wins,90,1000,1,True,True,2,2,2,2,1910,90,0,0,0
+759,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+760,single,none,Full Wins,192,1000,1,True,True,2,2,2,2,1808,192,0,0,0
+761,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+762,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+763,single,none,Partial Wins,192,1000,1,True,True,1,1,1,2,798,192,0,0,0
+764,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+765,single,none,Deaths,39,1000,1,False,False,0,0,0,2,-1039,39,1,0,0
+766,single,none,Partial Wins,144,1000,1,True,True,1,1,1,2,846,144,0,0,0
+767,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+768,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+769,single,none,Full Wins,171,1000,1,True,True,2,2,2,2,1829,171,0,0,0
+770,single,none,Full Wins,22,1000,1,True,True,2,2,2,2,1978,22,0,0,0
+771,single,none,Partial Wins,21,1000,1,True,True,1,1,1,2,979,21,0,0,0
+772,single,none,Partial Wins,204,1000,1,True,True,1,1,1,2,786,204,0,0,0
+773,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+774,single,none,Partial Wins,142,1000,1,True,True,1,1,1,2,848,142,0,0,0
+775,single,none,Partial Wins,31,1000,1,True,True,1,1,1,2,969,31,0,0,0
+776,single,none,Full Wins,141,1000,1,True,True,2,2,2,2,1849,141,0,0,0
+777,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+778,single,none,Partial Wins,32,1000,1,True,True,1,1,1,2,968,32,0,0,0
+779,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+780,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+781,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+782,single,none,Full Wins,145,1000,1,True,True,2,2,2,2,1855,145,0,0,0
+783,single,none,Full Wins,156,1000,1,True,True,2,2,2,2,1844,156,0,0,0
+784,single,none,Full Wins,222,1000,1,True,True,2,2,2,2,1768,222,0,0,0
+785,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+786,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+787,single,none,Deaths,23,1000,1,False,False,0,0,0,2,-1023,23,1,0,0
+788,single,none,Partial Wins,78,1000,1,True,True,1,1,1,2,912,78,0,0,0
+789,single,none,Full Wins,96,1000,1,True,True,2,2,2,2,1904,96,0,0,0
+790,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+791,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+792,single,none,Partial Wins,11,1000,1,True,True,1,1,1,2,989,11,0,0,0
+793,single,none,Partial Wins,186,1000,1,True,True,1,1,1,2,804,186,0,0,0
+794,single,none,Partial Wins,99,1000,1,True,True,1,1,1,2,901,99,0,0,0
+795,single,none,Deaths,20,1000,1,False,False,0,0,0,2,-1020,20,1,0,0
+796,single,none,Full Wins,178,1000,1,True,True,2,2,2,2,1822,178,0,0,0
+797,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+798,single,none,Partial Wins,163,1000,1,True,True,1,1,1,2,827,163,0,0,0
+799,single,none,Partial Wins,217,1000,1,True,True,1,1,1,2,773,217,0,0,0
+800,single,none,Deaths,12,1000,1,False,False,0,0,0,2,-1012,12,1,0,0
+801,single,none,Partial Wins,112,1000,1,True,True,1,1,1,2,878,112,0,0,0
+802,single,none,Full Wins,169,1000,1,True,True,2,2,2,2,1821,169,0,0,0
+803,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+804,single,none,Partial Wins,99,1000,1,True,True,1,1,1,2,891,99,0,0,0
+805,single,none,Deaths,25,1000,1,False,False,0,0,0,2,-1035,25,1,0,0
+806,single,none,Full Wins,114,1000,1,True,True,2,2,2,2,1886,114,0,0,0
+807,single,none,Full Wins,196,1000,1,True,True,2,2,2,2,1804,196,0,0,0
+808,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+809,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+810,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+811,single,none,Partial Wins,195,1000,1,True,True,1,1,1,2,795,195,0,0,0
+812,single,none,Full Wins,185,1000,1,True,True,2,2,2,2,1815,185,0,0,0
+813,single,none,Partial Wins,13,1000,1,True,True,1,1,1,2,987,13,0,0,0
+814,single,none,Deaths,33,1000,1,False,False,0,0,0,2,-1033,33,1,0,0
+815,single,none,Full Wins,210,1000,1,True,True,2,2,2,2,1790,210,0,0,0
+816,single,none,Safe Retreats,19,1000,1,True,True,0,0,0,2,-29,19,0,0,0
+817,single,none,Partial Wins,72,1000,1,True,True,1,1,1,2,918,72,0,0,0
+818,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+819,single,none,Full Wins,163,1000,1,True,True,2,2,2,2,1827,163,0,0,0
+820,single,none,Deaths,30,1000,1,False,False,0,0,0,2,-1030,30,1,0,0
+821,single,none,Partial Wins,238,1000,1,True,True,1,1,1,2,752,238,0,0,0
+822,single,none,Deaths,95,1000,1,False,False,0,0,0,2,-1105,95,1,0,0
+823,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+824,single,none,Partial Wins,20,1000,1,True,True,1,1,1,2,970,20,0,0,0
+825,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+826,single,none,Partial Wins,150,1000,1,True,True,1,1,1,2,840,150,0,0,0
+827,single,none,Partial Wins,111,1000,1,True,True,1,1,1,2,889,111,0,0,0
+828,single,none,Partial Wins,188,1000,1,True,True,1,1,1,2,802,188,0,0,0
+829,single,none,Full Wins,192,1000,1,True,True,2,2,2,2,1808,192,0,0,0
+830,single,none,Full Wins,185,1000,1,True,True,2,2,2,2,1805,185,0,0,0
+831,single,none,Partial Wins,210,1000,1,True,True,1,1,1,2,780,210,0,0,0
+832,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+833,single,none,Full Wins,218,1000,1,True,True,2,2,2,2,1782,218,0,0,0
+834,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+835,single,none,Full Wins,114,1000,1,True,True,2,2,2,2,1886,114,0,0,0
+836,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+837,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+838,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+839,single,none,Partial Wins,200,1000,1,True,True,1,1,1,2,790,200,0,0,0
+840,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+841,single,none,Partial Wins,224,1000,1,True,True,1,1,1,2,766,224,0,0,0
+842,single,none,Full Wins,189,1000,1,True,True,2,2,2,2,1801,189,0,0,0
+843,single,none,Full Wins,26,1000,1,True,True,2,2,2,2,1974,26,0,0,0
+844,single,none,Partial Wins,160,1000,1,True,True,1,1,1,2,830,160,0,0,0
+845,single,none,Partial Wins,169,1000,1,True,True,1,1,1,2,821,169,0,0,0
+846,single,none,Partial Wins,112,1000,1,True,True,1,1,1,2,878,112,0,0,0
+847,single,none,Partial Wins,180,1000,1,True,True,1,1,1,2,810,180,0,0,0
+848,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+849,single,none,Full Wins,27,1000,1,True,True,2,2,2,2,1973,27,0,0,0
+850,single,none,Full Wins,46,1000,1,True,True,2,2,2,2,1954,46,0,0,0
+851,single,none,Partial Wins,19,1000,1,True,True,1,1,1,2,981,19,0,0,0
+852,single,none,Full Wins,189,1000,1,True,True,2,2,2,2,1801,189,0,0,0
+853,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+854,single,none,Full Wins,86,1000,1,True,True,2,2,2,2,1914,86,0,0,0
+855,single,none,Partial Wins,11,1000,1,True,True,1,1,1,2,989,11,0,0,0
+856,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+857,single,none,Full Wins,145,1000,1,True,True,2,2,2,2,1845,145,0,0,0
+858,single,none,Full Wins,142,1000,1,True,True,2,2,2,2,1858,142,0,0,0
+859,single,none,Partial Wins,114,1000,1,True,True,1,1,1,2,876,114,0,0,0
+860,single,none,Partial Wins,72,1000,1,True,True,1,1,1,2,918,72,0,0,0
+861,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+862,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+863,single,none,Full Wins,237,1000,1,True,True,2,2,2,2,1753,237,0,0,0
+864,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+865,single,none,Partial Wins,160,1000,1,True,True,1,1,1,2,830,160,0,0,0
+866,single,none,Partial Wins,142,1000,1,True,True,1,1,1,2,848,142,0,0,0
+867,single,none,Full Wins,172,1000,1,True,True,2,2,2,2,1828,172,0,0,0
+868,single,none,Partial Wins,74,1000,1,True,True,1,1,1,2,926,74,0,0,0
+869,single,none,Partial Wins,73,1000,1,True,True,1,1,1,2,927,73,0,0,0
+870,single,none,Full Wins,74,1000,1,True,True,2,2,2,2,1926,74,0,0,0
+871,single,none,Full Wins,124,1000,1,True,True,2,2,2,2,1876,124,0,0,0
+872,single,none,Full Wins,90,1000,1,True,True,2,2,2,2,1910,90,0,0,0
+873,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+874,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+875,single,none,Safe Retreats,18,1000,1,True,True,0,0,0,2,-18,18,0,0,0
+876,single,none,Deaths,97,1000,1,False,False,0,0,0,2,-1107,97,1,0,0
+877,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+878,single,none,Partial Wins,26,1000,1,True,True,1,1,1,2,964,26,0,0,0
+879,single,none,Partial Wins,137,1000,1,True,True,1,1,1,2,853,137,0,0,0
+880,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+881,single,none,Partial Wins,60,1000,1,True,True,1,1,1,2,930,60,0,0,0
+882,single,none,Full Wins,66,1000,1,True,True,2,2,2,2,1934,66,0,0,0
+883,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+884,single,none,Partial Wins,214,1000,1,True,True,1,1,1,2,776,214,0,0,0
+885,single,none,Full Wins,188,1000,1,True,True,2,2,2,2,1812,188,0,0,0
+886,single,none,Partial Wins,72,1000,1,True,True,1,1,1,2,918,72,0,0,0
+887,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+888,single,none,Partial Wins,123,1000,1,True,True,1,1,1,2,867,123,0,0,0
+889,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+890,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+891,single,none,Full Wins,18,1000,1,True,True,2,2,2,2,1982,18,0,0,0
+892,single,none,Partial Wins,97,1000,1,True,True,1,1,1,2,893,97,0,0,0
+893,single,none,Full Wins,130,1000,1,True,True,2,2,2,2,1870,130,0,0,0
+894,single,none,Partial Wins,106,1000,1,True,True,1,1,1,2,884,106,0,0,0
+895,single,none,Partial Wins,182,1000,1,True,True,1,1,1,2,808,182,0,0,0
+896,single,none,Full Wins,201,1000,1,True,True,2,2,2,2,1789,201,0,0,0
+897,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+898,single,none,Deaths,58,1000,1,False,False,0,0,0,2,-1058,58,1,0,0
+899,single,none,Deaths,17,1000,1,False,False,0,0,0,2,-1017,17,1,0,0
+900,single,none,Full Wins,180,1000,1,True,True,2,2,2,2,1820,180,0,0,0
+901,single,none,Partial Wins,161,1000,1,True,True,1,1,1,2,829,161,0,0,0
+902,single,none,Partial Wins,110,1000,1,True,True,1,1,1,2,880,110,0,0,0
+903,single,none,Partial Wins,149,1000,1,True,True,1,1,1,2,841,149,0,0,0
+904,single,none,Partial Wins,116,1000,1,True,True,1,1,1,2,874,116,0,0,0
+905,single,none,Partial Wins,216,1000,1,True,True,1,1,1,2,774,216,0,0,0
+906,single,none,Deaths,101,1000,1,False,False,0,0,0,2,-1111,101,1,0,0
+907,single,none,Full Wins,68,1000,1,True,True,2,2,2,2,1932,68,0,0,0
+908,single,none,Full Wins,203,1000,1,True,True,2,2,2,2,1787,203,0,0,0
+909,single,none,Partial Wins,39,1000,1,True,True,1,1,1,2,961,39,0,0,0
+910,single,none,Partial Wins,194,1000,1,True,True,1,1,1,2,796,194,0,0,0
+911,single,none,Full Wins,170,1000,1,True,True,2,2,2,2,1830,170,0,0,0
+912,single,none,Full Wins,46,1000,1,True,True,2,2,2,2,1954,46,0,0,0
+913,single,none,Full Wins,212,1000,1,True,True,2,2,2,2,1778,212,0,0,0
+914,single,none,Full Wins,181,1000,1,True,True,2,2,2,2,1819,181,0,0,0
+915,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+916,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+917,single,none,Partial Wins,174,1000,1,True,True,1,1,1,2,816,174,0,0,0
+918,single,none,Full Wins,75,1000,1,True,True,2,2,2,2,1915,75,0,0,0
+919,single,none,Partial Wins,228,1000,1,True,True,1,1,1,2,762,228,0,0,0
+920,single,none,Partial Wins,122,1000,1,True,True,1,1,1,2,868,122,0,0,0
+921,single,none,Partial Wins,104,1000,1,True,True,1,1,1,2,886,104,0,0,0
+922,single,none,Full Wins,143,1000,1,True,True,2,2,2,2,1857,143,0,0,0
+923,single,none,Partial Wins,104,1000,1,True,True,1,1,1,2,886,104,0,0,0
+924,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+925,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+926,single,none,Full Wins,80,1000,1,True,True,2,2,2,2,1920,80,0,0,0
+927,single,none,Full Wins,72,1000,1,True,True,2,2,2,2,1928,72,0,0,0
+928,single,none,Full Wins,118,1000,1,True,True,2,2,2,2,1882,118,0,0,0
+929,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+930,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+931,single,none,Partial Wins,180,1000,1,True,True,1,1,1,2,810,180,0,0,0
+932,single,none,Partial Wins,130,1000,1,True,True,1,1,1,2,860,130,0,0,0
+933,single,none,Full Wins,128,1000,1,True,True,2,2,2,2,1872,128,0,0,0
+934,single,none,Partial Wins,45,1000,1,True,True,1,1,1,2,955,45,0,0,0
+935,single,none,Partial Wins,129,1000,1,True,True,1,1,1,2,861,129,0,0,0
+936,single,none,Partial Wins,224,1000,1,True,True,1,1,1,2,766,224,0,0,0
+937,single,none,Full Wins,148,1000,1,True,True,2,2,2,2,1852,148,0,0,0
+938,single,none,Partial Wins,180,1000,1,True,True,1,1,1,2,810,180,0,0,0
+939,single,none,Deaths,196,1000,1,False,False,0,0,0,2,-1206,196,1,0,0
+940,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+941,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+942,single,none,Partial Wins,101,1000,1,True,True,1,1,1,2,899,101,0,0,0
+943,single,none,Partial Wins,109,1000,1,True,True,1,1,1,2,891,109,0,0,0
+944,single,none,Partial Wins,207,1000,1,True,True,1,1,1,2,783,207,0,0,0
+945,single,none,Partial Wins,29,1000,1,True,True,1,1,1,2,971,29,0,0,0
+946,single,none,Full Wins,223,1000,1,True,True,2,2,2,2,1777,223,0,0,0
+947,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+948,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+949,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+950,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+951,single,none,Full Wins,189,1000,1,True,True,2,2,2,2,1801,189,0,0,0
+952,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+953,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+954,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+955,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+956,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+957,single,none,Full Wins,100,1000,1,True,True,2,2,2,2,1900,100,0,0,0
+958,single,none,Full Wins,197,1000,1,True,True,2,2,2,2,1793,197,0,0,0
+959,single,none,Partial Wins,249,1000,1,True,True,1,1,1,2,741,249,0,0,0
+960,single,none,Partial Wins,184,1000,1,True,True,1,1,1,2,806,184,0,0,0
+961,single,none,Full Wins,26,1000,1,True,True,2,2,2,2,1974,26,0,0,0
+962,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+963,single,none,Full Wins,138,1000,1,True,True,2,2,2,2,1862,138,0,0,0
+964,single,none,Deaths,55,1000,1,False,False,0,0,0,2,-1055,55,1,0,0
+965,single,none,Full Wins,146,1000,1,True,True,2,2,2,2,1854,146,0,0,0
+966,single,none,Partial Wins,153,1000,1,True,True,1,1,1,2,837,153,0,0,0
+967,single,none,Deaths,79,1000,1,False,False,0,0,0,2,-1079,79,1,0,0
+968,single,none,Partial Wins,166,1000,1,True,True,1,1,1,2,824,166,0,0,0
+969,single,none,Full Wins,200,1000,1,True,True,2,2,2,2,1800,200,0,0,0
+970,single,none,Deaths,54,1000,1,False,False,0,0,0,2,-1054,54,1,0,0
+971,single,none,Partial Wins,178,1000,1,True,True,1,1,1,2,812,178,0,0,0
+972,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+973,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+974,single,none,Safe Retreats,27,1000,1,True,True,0,0,0,2,-27,27,0,0,0
+975,single,none,Partial Wins,106,1000,1,True,True,1,1,1,2,884,106,0,0,0
+976,single,none,Full Wins,143,1000,1,True,True,2,2,2,2,1847,143,0,0,0
+977,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+978,single,none,Partial Wins,56,1000,1,True,True,1,1,1,2,934,56,0,0,0
+979,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+980,single,none,Full Wins,189,1000,1,True,True,2,2,2,2,1811,189,0,0,0
+981,single,none,Safe Retreats,10,1000,1,True,True,0,0,0,2,-10,10,0,0,0
+982,single,none,Partial Wins,198,1000,1,True,True,1,1,1,2,792,198,0,0,0
+983,single,none,Partial Wins,232,1000,1,True,True,1,1,1,2,758,232,0,0,0
+984,single,none,Full Wins,110,1000,1,True,True,2,2,2,2,1890,110,0,0,0
+985,single,none,Deaths,14,1000,1,False,False,0,0,0,2,-1014,14,1,0,0
+986,single,none,Full Wins,110,1000,1,True,True,2,2,2,2,1890,110,0,0,0
+987,single,none,Full Wins,132,1000,1,True,True,2,2,2,2,1868,132,0,0,0
+988,single,none,Safe Retreats,1,1000,1,True,True,0,0,0,2,-1,1,0,0,0
+989,single,none,Deaths,1,1000,1,False,False,0,0,0,2,-1001,1,1,0,0
+990,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
+991,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+992,single,none,Full Wins,116,1000,1,True,True,2,2,2,2,1884,116,0,0,0
+993,single,none,Deaths,2,1000,1,False,False,0,0,0,2,-1002,2,1,0,0
+994,single,none,Partial Wins,79,1000,1,True,True,1,1,1,2,911,79,0,0,0
+995,single,none,Full Wins,126,1000,1,True,True,2,2,2,2,1874,126,0,0,0
+996,single,none,Full Wins,110,1000,1,True,True,2,2,2,2,1890,110,0,0,0
+997,single,none,Full Wins,102,1000,1,True,True,2,2,2,2,1898,102,0,0,0
+998,single,none,Full Wins,150,1000,1,True,True,2,2,2,2,1850,150,0,0,0
+999,single,none,Deaths,7,1000,1,False,False,0,0,0,2,-1007,7,1,0,0
