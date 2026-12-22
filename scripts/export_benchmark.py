@@ -1,4 +1,4 @@
-"""Export benchmark results to CSV files in evaluation/."""
+"""Export benchmark results to CSV files in evaluations/."""
 
 from __future__ import annotations
 
@@ -61,6 +61,12 @@ SUMMARY_FIELDS = (
 
 
 def classify_outcome(r: dict) -> str:
+    """Classify an episode using the same rules as main.format_benchmark()."""
+    if r["gold_count"] < 0 or r["target_gold"] < 0:
+        raise ValueError("gold counts must not be negative")
+    if r["gold_count"] > r["target_gold"]:
+        raise ValueError("gold_count cannot exceed target_gold")
+
     if not r["alive"]:
         return "Deaths"
     if r["escaped"]:
@@ -70,6 +76,23 @@ def classify_outcome(r: dict) -> str:
     if r["steps"] >= r["max_steps"]:
         return "Timeouts"
     raise ValueError("episode ended without escape, death, or timeout")
+
+
+def parse_run_specs(raw_specs: list[str] | None) -> list[tuple[str, str]]:
+    if not raw_specs:
+        return [("single", "none"), *(("multi", v) for v in main.IMPLEMENTED_VARIANTS)]
+
+    specs: list[tuple[str, str]] = []
+    for raw in raw_specs:
+        parts = raw.strip().lower().split(":")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            raise ValueError(
+                f"Invalid run spec {raw!r}. Use <mode>:<variant>, e.g. single:none multi:none."
+            )
+        pair = (parts[0], parts[1])
+        if pair not in specs:
+            specs.append(pair)
+    return specs
 
 
 def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
@@ -84,17 +107,28 @@ def export_benchmarks(
     run_specs: list[tuple[str, str]],
     episodes: int = 500,
     start_seed: int = 0,
-    output_dir: Path = REPO_ROOT / "evaluation",
+    output_dir: Path = REPO_ROOT / "evaluations",
 ) -> Path:
     if episodes <= 0:
         raise ValueError("episodes must be greater than zero")
+    if start_seed < 0:
+        raise ValueError("start_seed must not be negative")
+    if not run_specs:
+        raise ValueError("run_specs must not be empty")
+
+    unique_specs: list[tuple[str, str]] = []
+    for mode, variant in run_specs:
+        main._validate_mode_and_variant(mode, variant)
+        pair = (mode, variant)
+        if pair not in unique_specs:
+            unique_specs.append(pair)
 
     out_dir = Path(output_dir)
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    pending_episode_csvs: list[tuple[Path, list[dict]]] = []
     summary_rows: list[dict] = []
 
-    for mode, variant in run_specs:
-        main._validate_mode_and_variant(mode, variant)
+    for mode, variant in unique_specs:
         results = [
             main.run_episode(seed=s, verbose=False, mode=mode, variant=variant)
             for s in range(start_seed, start_seed + episodes)
@@ -109,8 +143,7 @@ def export_benchmarks(
                 {k: r[k] for k in EPISODE_FIELDS if k != "outcome"}
                 | {"outcome": outcome}
             )
-
-        write_csv(out_dir / f"{mode}_{variant}.csv", EPISODE_FIELDS, ep_rows)
+        pending_episode_csvs.append((out_dir / f"{mode}_{variant}.csv", ep_rows))
 
         cfg = main.SINGLE_WORLD_CONFIG if mode == "single" else main.MULTI_WORLD_CONFIG
         total_target = sum(r["target_gold"] for r in results)
@@ -147,35 +180,35 @@ def export_benchmarks(
             }
         )
 
+    for path, rows in pending_episode_csvs:
+        write_csv(path, EPISODE_FIELDS, rows)
     summary_path = out_dir / "summary.csv"
     write_csv(summary_path, SUMMARY_FIELDS, summary_rows)
     return summary_path
 
 
-def main_cli() -> None:
+def main_cli(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Export Wumpus World benchmarks to CSV."
     )
     parser.add_argument(
         "--runs",
         nargs="+",
-        help="Pairs like single:none multi:none (default: all implemented)",
+        help="Pairs like single:none multi:none (default: all implemented).",
     )
     parser.add_argument("--episodes", type=int, default=500)
     parser.add_argument("--start-seed", type=int, default=0)
-    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "evaluation")
-    args = parser.parse_args()
+    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "evaluations")
+    args = parser.parse_args(argv)
 
-    if args.runs:
-        specs = [tuple(s.split(":", 1)) for s in args.runs]
-        if any(len(p) != 2 for p in specs):
-            parser.error("Use <mode>:<variant>, e.g. single:none multi:none")
-    else:
-        specs = [("single", "none"), *(("multi", v) for v in main.IMPLEMENTED_VARIANTS)]
+    try:
+        specs = parse_run_specs(args.runs)
+        summary_path = export_benchmarks(
+            specs, args.episodes, args.start_seed, args.output_dir
+        )
+    except (ValueError, NotImplementedError) as exc:
+        parser.error(str(exc))
 
-    summary_path = export_benchmarks(
-        specs, args.episodes, args.start_seed, args.output_dir
-    )
     print(f"Exported to {summary_path.parent} (summary: {summary_path.name})")
 
 
