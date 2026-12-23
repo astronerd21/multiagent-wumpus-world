@@ -257,7 +257,7 @@ class MovementTests(unittest.TestCase):
 
 
 class ArrowTests(unittest.TestCase):
-    def test_individual_shot_feedback_with_global_scream(self):
+    def test_individual_shot_feedback_is_not_broadcast(self):
         world = make_world(wumpuses=[(2, 0)])
         world.register_agent("a1", direction=Direction.EAST)
         world.register_agent("a2", direction=Direction.NORTH)
@@ -267,7 +267,108 @@ class ArrowTests(unittest.TestCase):
         self.assertTrue(percepts["a1"].hit_wumpus)
         self.assertTrue(percepts["a1"].scream)
         self.assertFalse(percepts["a2"].hit_wumpus)
-        self.assertTrue(percepts["a2"].scream)  # everyone hears the scream
+        self.assertFalse(percepts["a2"].scream)
+
+    def test_two_hits_reduce_health_then_kill_and_remove_stench(self):
+        w = make_world(wumpuses=[(1, 0)], agents=["a", "b", "observer"], wumpus_hp=2)
+        first = w.step({"a": Action.SHOOT})
+        self.assertTrue(first["a"].hit_wumpus)
+        self.assertFalse(first["a"].scream)
+        self.assertTrue(first["a"].stench)
+        self.assertEqual(w._wumpus_health[(1, 0)], 1)
+        self.assertIn((1, 0), w.wumpuses)
+        second = w.step({"b": Action.SHOOT})
+        self.assertTrue(second["b"].hit_wumpus)
+        self.assertTrue(second["b"].scream)
+        self.assertFalse(second["b"].stench)
+        self.assertNotIn((1, 0), w.wumpuses)
+        self.assertNotIn((1, 0), w._wumpus_health)
+        for agent_id in ("a", "observer"):
+            self.assertFalse(second[agent_id].hit_wumpus)
+            self.assertFalse(second[agent_id].scream)
+
+    def test_generated_wumpuses_have_configured_health(self):
+        w = WumpusWorld(pit_prob=0, num_wumpuses=3, wumpus_hp=2, seed=4)
+        self.assertEqual(w._wumpus_health, {pos: 2 for pos in w.wumpuses})
+
+    def test_manually_placed_health_damage_and_cleanup(self):
+        w = make_world(wumpuses=[(1, 0), (3, 0)], agents=["a", "b"], wumpus_hp=2)
+        self.assertEqual(w._wumpus_health, {(1, 0): 2, (3, 0): 2})
+        p = w.step({"a": Action.SHOOT})
+        self.assertTrue(p["a"].hit_wumpus)
+        self.assertFalse(p["a"].scream)
+        self.assertEqual(w._wumpus_health, {(1, 0): 1, (3, 0): 2})
+        p = w.step({"b": Action.SHOOT})
+        self.assertTrue(p["b"].scream)
+        self.assertEqual(w.wumpuses, {(3, 0)})
+        self.assertEqual(w._wumpus_health, {(3, 0): 2})
+
+    def test_simultaneous_shots_hit_same_wumpus_before_damage(self):
+        for remaining_health in (1, 2):
+            for reverse in (False, True):
+                with self.subTest(health=remaining_health, reverse=reverse):
+                    w = make_world(wumpuses=[(1, 0), (3, 0)], agents=["a", "b", "observer"], wumpus_hp=2)
+                    w._wumpus_health[(1, 0)] = remaining_health
+                    actions = [("a", Action.SHOOT), ("b", Action.SHOOT)]
+                    p = w.step(dict(reversed(actions) if reverse else actions))
+                    for agent in ("a", "b"):
+                        self.assertTrue(p[agent].hit_wumpus)
+                        self.assertTrue(p[agent].scream)
+                        self.assertFalse(w.agents[agent].has_arrow)
+                        self.assertEqual(w.agents[agent].score, -11)
+                    self.assertFalse(p["observer"].hit_wumpus)
+                    self.assertFalse(p["observer"].scream)
+                    self.assertEqual(w.wumpuses, {(3, 0)})
+
+    def test_shot_percept_does_not_expose_position(self):
+        w = make_world(wumpuses=[(2, 0)], agents=["a"])
+        p = w.step({"a": Action.SHOOT})["a"]
+        self.assertTrue(p.hit_wumpus)
+        self.assertEqual(set(vars(p)), {
+            "stench", "breeze", "glitter", "bump", "scream", "grabbed_gold", "hit_wumpus"
+        })
+        self.assertTrue(all(isinstance(value, bool) for value in vars(p).values()))
+
+    def test_classic_one_hp_hit_is_lethal(self):
+        w = make_world(wumpuses=[(1, 0)], agents=["a"])
+        p = w.step({"a": Action.SHOOT})["a"]
+        self.assertTrue(p.hit_wumpus)
+        self.assertTrue(p.scream)
+        self.assertFalse(p.stench)
+        self.assertFalse(w.wumpuses)
+
+    def test_resupply_only_when_entering_start_and_enabled(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                w = make_world(agents=["a"])
+                w.allow_arrow_resupply = enabled
+                w.step({"a": Action.SHOOT})
+                w.step({"a": MOVE})
+                w.step({"a": Action.TURN_LEFT})
+                w.step({"a": Action.TURN_LEFT})
+                w.step({"a": MOVE})
+                self.assertEqual(w.agents["a"].position, (0, 0))
+                self.assertEqual(w.agents["a"].has_arrow, enabled)
+                self.assertEqual(w.agents["a"].score, -15)
+
+    def test_no_resupply_while_remaining_at_start(self):
+        w = make_world(agents=["a"])
+        w.allow_arrow_resupply = True
+        w.step({"a": Action.SHOOT})
+        w.step({"a": MOVE})
+        w.step({"a": Action.TURN_LEFT})
+        w.step({"a": Action.TURN_LEFT})
+        w.step({"a": MOVE})
+        self.assertTrue(w.agents["a"].has_arrow)
+        w.step({"a": Action.SHOOT})
+        self.assertFalse(w.agents["a"].has_arrow)
+        for action in (Action.NO_OP, Action.TURN_LEFT, MOVE, Action.GRAB):
+            # Move west into the wall without re-entering the start.
+            if action == MOVE:
+                w.agents["a"].direction = Direction.WEST
+            w.step({"a": action})
+            self.assertEqual(w.agents["a"].position, (0, 0))
+            self.assertFalse(w.agents["a"].has_arrow)
 
     def test_hit_removes_wumpus_and_costs_eleven(self):
         w = make_world(wumpuses=[(2, 0)], agents=["a"])
@@ -311,6 +412,7 @@ class ArrowTests(unittest.TestCase):
         w = make_world(agents=["a"])
         w.step({"a": Action.SHOOT})
         w.wumpuses = {(2, 0)}
+        w._wumpus_health = {(2, 0): w.wumpus_hp}
         percepts = w.step({"a": Action.SHOOT})
         self.assertFalse(percepts["a"].hit_wumpus)
         self.assertEqual(w.wumpuses, {(2, 0)})

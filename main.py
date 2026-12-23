@@ -97,6 +97,7 @@ def _setup_world_and_agents(
                 start_pos=(0, 0),
                 direction=direction,
                 profile=profile,
+                allow_arrow_resupply=world.allow_arrow_resupply,
             )
             world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
             agents[agent_id] = agent

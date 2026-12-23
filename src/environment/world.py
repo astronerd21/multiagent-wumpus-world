@@ -48,9 +48,8 @@ class WumpusWorld:
 
         self.step_count = 0
         self.max_steps = width * height * 10
-        self._scream_this_step = False
-
         self._generate_world(pit_prob, num_wumpuses, num_gold)
+        self._wumpus_health = {pos: self.wumpus_hp for pos in self.wumpuses}
 
     def _generate_world(
         self, pit_prob: float, num_wumpuses: int, num_gold: int
@@ -113,6 +112,7 @@ class WumpusWorld:
         bump: bool = False,
         grabbed_gold: bool = False,
         hit_wumpus: bool = False,
+        scream: bool = False,
     ) -> Percept:
         state = self.agents[agent_id]
         if not state.alive or state.escaped:
@@ -130,7 +130,7 @@ class WumpusWorld:
             breeze=breeze,
             glitter=glitter,
             bump=bump,
-            scream=self._scream_this_step,
+            scream=scream,
             grabbed_gold=grabbed_gold,
             hit_wumpus=hit_wumpus,
         )
@@ -138,10 +138,10 @@ class WumpusWorld:
     def step(self, actions: Dict[str, Action]) -> Dict[str, Percept]:
         """Executes one synchronous step in 4 deterministic phases."""
         self.step_count += 1
-        self._scream_this_step = False
         bumps: Dict[str, bool] = {aid: False for aid in self.agents}
         grabbed: Dict[str, bool] = {aid: False for aid in self.agents}
         hits: Dict[str, bool] = {aid: False for aid in self.agents}
+        screams: Dict[str, bool] = {aid: False for aid in self.agents}
 
         active_actions: List[Tuple[str, AgentState, Action]] = []
         for agent_id, action in sorted(actions.items()):
@@ -159,12 +159,25 @@ class WumpusWorld:
                 state.direction = state.direction.turn_right()
 
         # Phase 2: Shots
+        shot_targets: Dict[Tuple[int, int], List[str]] = {}
         for agent_id, state, action in active_actions:
             if action == Action.SHOOT and state.has_arrow:
                 state.has_arrow = False
                 state.score -= 10
-                if self._resolve_arrow(state.position, state.direction):
+                target = self._resolve_arrow(state.position, state.direction)
+                if target is not None:
                     hits[agent_id] = True
+                    shot_targets.setdefault(target, []).append(agent_id)
+
+        for target, shooters in shot_targets.items():
+            health = self._wumpus_health.get(target, self.wumpus_hp) - len(shooters)
+            if health <= 0:
+                self.wumpuses.remove(target)
+                self._wumpus_health.pop(target, None)
+                for agent_id in shooters:
+                    screams[agent_id] = True
+            else:
+                self._wumpus_health[target] = health
 
         # Phase 3: Movements
         for agent_id, state, action in active_actions:
@@ -173,6 +186,8 @@ class WumpusWorld:
                 nx, ny = state.position[0] + dx, state.position[1] + dy
                 if 0 <= nx < self.width and 0 <= ny < self.height:
                     state.position = (nx, ny)
+                    if state.position == (0, 0) and self.allow_arrow_resupply:
+                        state.has_arrow = True
                     if state.position in self.pits or state.position in self.wumpuses:
                         state.alive = False
                         state.score -= 1000
@@ -203,21 +218,23 @@ class WumpusWorld:
                 bump=bumps[agent_id],
                 grabbed_gold=grabbed[agent_id],
                 hit_wumpus=hits[agent_id],
+                scream=screams[agent_id],
             )
             for agent_id in self.agents
         }
 
-    def _resolve_arrow(self, start_pos: Tuple[int, int], direction: Direction) -> bool:
+    def _resolve_arrow(
+        self, start_pos: Tuple[int, int], direction: Direction
+    ) -> Optional[Tuple[int, int]]:
+        """Find the first living Wumpus on the ray without changing the world."""
         dx, dy = direction.value
         cx, cy = start_pos[0] + dx, start_pos[1] + dy
         while 0 <= cx < self.width and 0 <= cy < self.height:
             if (cx, cy) in self.wumpuses:
-                self.wumpuses.remove((cx, cy))
-                self._scream_this_step = True
-                return True
+                return (cx, cy)
             cx += dx
             cy += dy
-        return False
+        return None
 
     def is_done(self) -> bool:
         if self.step_count >= self.max_steps:
