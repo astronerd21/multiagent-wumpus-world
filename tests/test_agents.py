@@ -162,9 +162,8 @@ class StenchInferenceTests(unittest.TestCase):
         self.assertIn((0, 2), a.no_wumpus)
 
     def test_wounded_hit_keeps_shot_path_unknown_and_stench(self):
-        # The current World removes a Wumpus on the first hit, so hit_wumpus
-        # without scream cannot occur there. The agent still handles it, so
-        # the branch is exercised via a hand-built percept.
+        # With the default wumpus_hp=1 (single-agent mode), the first hit kills
+        # immediately, so this branch is exercised via a hand-built percept.
         a = make_agent()
         a.stench_positions.add((0, 0))
         a.shot_path = [(1, 0), (2, 0)]
@@ -542,6 +541,400 @@ class AntiCloningTests(unittest.TestCase):
         self.assertEqual(single.safe, multi.safe)
 
 
+class MultiAgentShotAndResupplyTests(unittest.TestCase):
+    def agent(self, enabled=True):
+        return LogicalMultiAgent("a", 4, 2, 1, allow_arrow_resupply=enabled)
+
+    def test_nonlethal_and_lethal_hits_do_not_locate_target(self):
+        for scream in (False, True):
+            with self.subTest(scream=scream):
+                a = self.agent()
+                a.shot_path = [(1, 0), (2, 0), (3, 0)]
+                a.stench_positions.add((2, 1))
+                observe(
+                    a,
+                    Percept(stench=True, hit_wumpus=True, scream=scream),
+                    last_action=Action.SHOOT,
+                )
+                self.assertEqual(
+                    a.shot_observations, [((0, 0), Direction.EAST, True, scream)]
+                )
+                self.assertFalse(a.has_arrow)
+                self.assertFalse({(1, 0), (2, 0), (3, 0)} & a.no_wumpus)
+                self.assertIn((2, 1), a.stench_positions)
+
+    def test_miss_clears_only_shot_ray(self):
+        a = self.agent()
+        a.shot_path = [(1, 0), (2, 0), (3, 0)]
+        observe(a, Percept(stench=True), last_action=Action.SHOOT)
+        self.assertTrue(set(a.shot_path) <= a.no_wumpus)
+        self.assertNotIn((0, 1), a.no_wumpus)
+        self.assertEqual(a.shot_observations, [((0, 0), Direction.EAST, False, False)])
+
+    def test_plans_safe_return_and_resupplies_on_arrival(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (2, 0), Direction.WEST, False
+        a.safe = {(0, 0), (1, 0), (2, 0)}
+        a.shot_observations.append(((2, 0), Direction.EAST, True, False))
+        a._wounded_candidates = {(3, 0)}
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=True), last_action=MOVE)
+        self.assertFalse(a.has_arrow)
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=True), last_action=MOVE)
+        self.assertEqual(a.pos, (0, 0))
+        self.assertTrue(a.has_arrow)
+        self.assertFalse(a._returning_for_arrow)
+
+    def test_shooting_from_start_leaves_and_returns_for_resupply(self):
+        w = make_world(width=3, height=2, wumpuses=[(1, 0)], agents=["a"], wumpus_hp=2)
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 3, 2, 1, allow_arrow_resupply=True)
+        # The northern cell has already been verified safe and visited.
+        a.safe.add((0, 1))
+        a.visited.add((0, 1))
+        a.no_pit.add((0, 1))
+        a.no_wumpus.add((0, 1))
+        a.perceive(w.get_percept("a"))
+        self.assertEqual(a.choose_action(), Action.SHOOT)
+        a.perceive(w.step({"a": Action.SHOOT})["a"])
+        self.assertFalse(a.has_arrow)
+        self.assertEqual(a.shot_observations[-1], ((0, 0), Direction.EAST, True, False))
+
+        positions = []
+        for _ in range(8):
+            action = a.choose_action()
+            self.assertNotEqual(action, Action.CLIMB)
+            percept = w.step({"a": action})["a"]
+            a.perceive(percept)
+            positions.append(a.pos)
+            self.assertEqual(a.has_arrow, w.agents["a"].has_arrow)
+            if a.has_arrow:
+                break
+        self.assertIn((0, 1), positions)
+        self.assertEqual(a.pos, (0, 0))
+        self.assertTrue(a.has_arrow)
+        self.assertTrue(w.agents["a"].alive)
+
+    def test_no_reload_excursion_without_safe_neighbor_or_attack_evidence(self):
+        a = self.agent()
+        a.has_arrow = False
+        a.shot_observations.append(((0, 0), Direction.EAST, True, False))
+        a._wounded_candidates = {(1, 0)}
+        self.assertEqual(a.choose_action(), Action.CLIMB)
+        self.assertFalse(a.action_queue)
+
+        a.safe.add((0, 1))
+        a.visited.add((0, 1))
+        a.shot_observations.append(((0, 0), Direction.EAST, False, False))
+        a._wounded_candidates.clear()
+        self.assertEqual(a.choose_action(), Action.CLIMB)
+        self.assertFalse(a.action_queue)
+
+    def test_reliably_deduced_target_triggers_return(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (1, 0), Direction.WEST, False
+        a.safe.add((1, 0))
+        a.stench_positions.add((1, 0))
+        a.last_percept = Percept(stench=True)
+        a.no_wumpus.update({(0, 0), (1, 1)})
+        self.assertEqual(a.choose_action(), MOVE)
+
+    def test_deduced_target_resupply_continues_across_stench_free_cell(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (2, 0), Direction.WEST, False
+        a.safe = {(0, 0), (1, 0), (2, 0)}
+        a.visited = {(0, 0), (1, 0), (2, 0)}
+        a.no_wumpus = {(0, 0), (1, 0), (2, 0), (2, 1)}
+        a.stench_positions.add((2, 0))
+        a.last_percept = Percept(stench=True)
+
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=False), last_action=MOVE)
+        self.assertEqual(a.pos, (1, 0))
+        self.assertTrue(a._returning_for_arrow)
+        self.assertEqual(list(a.action_queue), [MOVE])
+
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=False), last_action=MOVE)
+        self.assertEqual(a.pos, (0, 0))
+        self.assertTrue(a.has_arrow)
+        self.assertFalse(a._returning_for_arrow)
+
+    def test_resupply_disabled_bump_and_standing_still(self):
+        for enabled, pos, direction, percept, action in (
+            (False, (1, 0), Direction.WEST, Percept(), MOVE),
+            (True, (0, 0), Direction.WEST, Percept(bump=True), MOVE),
+            (True, (0, 0), Direction.EAST, Percept(), Action.TURN_LEFT),
+            (True, (0, 0), Direction.EAST, Percept(), None),
+        ):
+            with self.subTest(enabled=enabled, pos=pos, action=action):
+                a = self.agent(enabled)
+                a.pos, a.direction, a.has_arrow = pos, direction, False
+                observe(a, percept, last_action=action)
+                self.assertFalse(a.has_arrow)
+
+    def test_no_safe_route_does_not_force_unsafe_movement(self):
+        a = self.agent()
+        a.pos, a.has_arrow = (2, 0), False
+        a.safe = {(0, 0), (2, 0)}
+        a.shot_observations.append(((2, 0), Direction.EAST, True, False))
+        a._wounded_candidates = {(3, 0)}
+        self.assertEqual(a.choose_action(), Action.NO_OP)
+        self.assertFalse(a.action_queue)
+
+    def test_bump_during_resupply_does_not_repeat_the_invalid_plan(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (1, 0), Direction.WEST, False
+        a.safe.add((1, 0))
+        a.shot_observations.append(((1, 0), Direction.EAST, True, False))
+        a._wounded_candidates = {(3, 0)}
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(bump=True, stench=True), last_action=MOVE)
+        self.assertEqual(a.pos, (1, 0))
+        self.assertFalse(a.has_arrow)
+        self.assertEqual(a.choose_action(), Action.NO_OP)
+        self.assertFalse(a.action_queue)
+
+    def test_gold_and_escape_keep_priority(self):
+        a = self.agent()
+        a.pos, a.has_arrow = (1, 0), False
+        a.safe.add((1, 0))
+        a.shot_observations.append(((1, 0), Direction.EAST, True, False))
+        a.last_percept = Percept(glitter=True)
+        self.assertEqual(a.choose_action(), Action.GRAB)
+        a.last_percept = Percept()
+        a.gold_count = a.target_gold
+        a.pos = (0, 0)
+        self.assertEqual(a.choose_action(), Action.CLIMB)
+
+    def test_environment_resupply_and_second_shot_episode(self):
+        w = make_world(
+            width=4,
+            height=1,
+            wumpuses=[(2, 0)],
+            gold=[(3, 0)],
+            agents=["a"],
+            wumpus_hp=2,
+        )
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
+        play(w, {"a": a})
+        self.assertTrue(w.agents["a"].escaped)
+        self.assertEqual(w.agents["a"].gold_count, 1)
+        self.assertEqual(
+            [(hit, scream) for _, _, hit, scream in a.shot_observations],
+            [(True, False), (True, True)],
+        )
+
+    def test_setup_passes_world_resupply_setting(self):
+        world, agents, _ = main._setup_world_and_agents(seed=1, mode="multi")
+        self.assertTrue(world.allow_arrow_resupply)
+        self.assertTrue(all(a.allow_arrow_resupply for a in agents.values()))
+
+    def test_nonlethal_at_blocked_start_retreats_instead_of_timeout(self):
+        w = make_world(width=2, height=1, wumpuses=[(1, 0)], agents=["a"], wumpus_hp=2)
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 2, 1, 1, allow_arrow_resupply=True)
+        play(w, {"a": a})
+        self.assertTrue(w.agents["a"].escaped)
+        self.assertTrue(w.agents["a"].alive)
+        self.assertEqual(w.step_count, 2)
+        self.assertEqual(a.shot_observations, [((0, 0), Direction.EAST, True, False)])
+
+    def test_unreachable_resupply_allows_other_safe_exploration(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (2, 0), Direction.EAST, False
+        a.safe = {(0, 0), (2, 0), (3, 0)}
+        a.visited = {(0, 0), (2, 0)}
+        a._wounded_candidates = {(3, 1)}
+        self.assertEqual(a.choose_action(), MOVE)
+        self.assertEqual(a._unavailable_resupply, ((2, 0), frozenset(a.safe)))
+
+    def test_other_agent_kill_and_fresh_percept_invalidate_wounded_candidate(self):
+        w = make_world(
+            width=2, height=1, wumpuses=[(1, 0)], agents=["a", "b"], wumpus_hp=2
+        )
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 2, 1, 1, allow_arrow_resupply=True)
+        a.perceive(w.get_percept("a"))
+        self.assertEqual(a.choose_action(), Action.SHOOT)
+        p = w.step({"a": Action.SHOOT})
+        a.perceive(p["a"])
+        self.assertEqual(a._wounded_candidates, {(1, 0)})
+        self.assertTrue(a._has_attack_evidence())
+        p = w.step({"a": Action.NO_OP, "b": Action.SHOOT})
+        self.assertTrue(p["b"].scream)
+        self.assertFalse(p["a"].scream)
+        self.assertFalse(p["a"].hit_wumpus)
+        self.assertFalse(p["a"].stench)
+        a.last_action = Action.NO_OP
+        a.perceive(p["a"])
+        self.assertEqual(a.shot_observations, [((0, 0), Direction.EAST, True, False)])
+        self.assertFalse(a._wounded_candidates)
+        self.assertFalse(a._has_attack_evidence())
+
+    def test_confirmed_first_target_excludes_cells_behind_it(self):
+        w = make_world(
+            width=4, height=1, wumpuses=[(2, 0)], agents=["a", "b"], wumpus_hp=2
+        )
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
+        b = LogicalMultiAgent("b", 4, 1, 1, allow_arrow_resupply=True)
+        a.perceive(w.get_percept("a"))
+        b.perceive(w.get_percept("b"))
+        self.assertEqual(a.choose_action(), MOVE)
+        a.perceive(w.step({"a": MOVE})["a"])
+        self.assertTrue(a.last_percept.stench)
+        self.assertEqual(set(a._get_neighbors(a.pos)) - a.no_wumpus, {(2, 0)})
+        self.assertEqual(a.choose_action(), Action.SHOOT)
+        p = w.step({"a": Action.SHOOT})
+        self.assertTrue(p["a"].hit_wumpus)
+        self.assertFalse(p["a"].scream)
+        a.perceive(p["a"])
+        self.assertEqual(a._wounded_candidates, {(2, 0)})
+
+        b.last_action = Action.SHOOT
+        p = w.step({"a": Action.NO_OP, "b": Action.SHOOT})
+        self.assertTrue(p["b"].scream)
+        self.assertFalse(p["a"].scream)
+        self.assertFalse(p["a"].hit_wumpus)
+        self.assertFalse(p["a"].stench)
+        a.last_action = Action.NO_OP
+        a.perceive(p["a"])
+        b.perceive(p["b"])
+        self.assertFalse(a._wounded_candidates)
+        self.assertFalse(a._has_attack_evidence())
+        self.assertEqual(a.choose_action(), MOVE)
+        self.assertFalse(a._returning_for_arrow)
+
+    def test_historical_confirmation_behind_unknown_does_not_identify_hit(self):
+        w = make_world(
+            width=5, height=2, wumpuses=[(2, 0), (3, 0)], agents=["a"], wumpus_hp=2
+        )
+        a = LogicalMultiAgent("a", 5, 2, 1, allow_arrow_resupply=True)
+        a.perceive(w.get_percept("a"))
+        # An older stench would have had (3, 0) as its sole candidate; it
+        # cannot rule out a nearer Wumpus and may have become stale.
+        a.stench_positions.add((3, 1))
+        a.no_wumpus.update({(2, 1), (4, 1)})
+        self.assertEqual(set(a._get_neighbors((3, 1))) - a.no_wumpus, {(3, 0)})
+        a.shot_path = [(1, 0), (2, 0), (3, 0), (4, 0)]
+        a.last_action = Action.SHOOT
+        p = w.step({"a": Action.SHOOT})["a"]
+        self.assertTrue(p.hit_wumpus)
+        self.assertFalse(p.scream)
+        a.perceive(p)
+        self.assertIn((2, 0), a._wounded_candidates)
+        self.assertIn((3, 0), a._wounded_candidates)
+
+    def test_stench_free_percept_does_not_clear_entire_ambiguous_ray(self):
+        w = make_world(
+            width=4, height=1, wumpuses=[(3, 0)], agents=["a", "b"], wumpus_hp=2
+        )
+        a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
+        a.perceive(w.get_percept("a"))
+        a.shot_path = [(1, 0), (2, 0), (3, 0)]
+        a.last_action = Action.SHOOT
+        p = w.step({"a": Action.SHOOT})
+        self.assertTrue(p["a"].hit_wumpus)
+        self.assertFalse(p["a"].stench)
+        a.perceive(p["a"])
+        self.assertEqual(a._wounded_candidates, {(2, 0), (3, 0)})
+        p = w.step({"a": Action.NO_OP, "b": Action.SHOOT})
+        self.assertFalse(p["a"].scream)
+        a.last_action = Action.NO_OP
+        a.perceive(p["a"])
+        self.assertEqual(a._wounded_candidates, {(2, 0), (3, 0)})
+        self.assertTrue(a._has_attack_evidence())
+
+    def test_new_evidence_cancels_in_progress_resupply_plan(self):
+        w = make_world(
+            width=3, height=1, wumpuses=[(2, 0)], agents=["a", "b"], wumpus_hp=2
+        )
+        w.allow_arrow_resupply = True
+        a = LogicalMultiAgent("a", 3, 1, 1, allow_arrow_resupply=True)
+        a.perceive(w.get_percept("a"))
+        self.assertEqual(a.choose_action(), MOVE)
+        a.perceive(w.step({"a": MOVE})["a"])
+        self.assertEqual(a.choose_action(), Action.SHOOT)
+        a.perceive(w.step({"a": Action.SHOOT})["a"])
+        turn = a.choose_action()
+        self.assertIn(turn, TURNS)
+        self.assertTrue(a._returning_for_arrow)
+        self.assertTrue(a.action_queue)
+        p = w.step({"a": turn, "b": Action.SHOOT})
+        self.assertTrue(p["b"].scream)
+        self.assertFalse(p["a"].scream)
+        a.perceive(p["a"])
+        self.assertFalse(a._wounded_candidates)
+        self.assertFalse(a._returning_for_arrow)
+        self.assertFalse(a.action_queue)
+
+    def test_attack_route_observes_teammate_kill_before_shooting(self):
+        w = make_world(width=3, height=2, wumpuses=[(2, 0)], agents=["a", "b"])
+        a = LogicalMultiAgent("a", 3, 2, 1)
+        b = LogicalMultiAgent("b", 3, 2, 1)
+        a.perceive(w.get_percept("a"))
+        b.perceive(w.get_percept("b"))
+
+        def move_agent(agent, action):
+            agent.last_action = action
+            percepts = w.step({agent.agent_id: action})
+            agent.perceive(percepts[agent.agent_id])
+
+        # Both agents independently observe the stench and visit (1, 1).
+        for action in (MOVE, Action.TURN_LEFT, MOVE):
+            move_agent(a, action)
+        for action in (
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+        ):
+            move_agent(b, action)
+        self.assertIn((1, 0), a.stench_positions)
+        a.visited.update(a.safe)
+        b.visited.update(b.safe)
+        turn = a.choose_action()
+        self.assertEqual(turn, Action.TURN_RIGHT)
+        self.assertEqual(list(a.action_queue), [MOVE])
+        self.assertEqual(b.choose_action(), Action.SHOOT)
+
+        percepts = w.step({"a": turn, "b": Action.SHOOT})
+        self.assertTrue(percepts["b"].scream)
+        self.assertFalse(percepts["a"].scream)
+        a.perceive(percepts["a"])
+        b.perceive(percepts["b"])
+        # A is not adjacent to the target yet and cannot know it died.
+        self.assertNotIn((2, 0), a.no_wumpus)
+        self.assertEqual(list(a.action_queue), [MOVE])
+        self.assertEqual(a.choose_action(), MOVE)
+        percepts = w.step({"a": MOVE})
+        a.perceive(percepts["a"])
+        self.assertEqual(a.pos, (2, 1))
+        self.assertFalse(percepts["a"].stench)
+        self.assertIn((2, 0), a.no_wumpus)
+        self.assertFalse(a.action_queue)
+
+        # The route ends at the first firing position; new evidence prevents
+        # a shot. The safe movement there is not an invalid or repeated action.
+        actions = []
+        while not w.is_done():
+            action = a.choose_action()
+            actions.append(action)
+            percepts = w.step({"a": action, "b": Action.CLIMB})
+            if w.agents["a"].alive and not w.agents["a"].escaped:
+                a.perceive(percepts["a"])
+        self.assertNotIn(Action.SHOOT, actions)
+        self.assertTrue(w.agents["a"].escaped)
+        self.assertLess(w.step_count, w.max_steps)
+
+
 class IntegrationTests(unittest.TestCase):
     def test_collects_gold_and_escapes_on_empty_board(self):
         world = make_world(width=3, height=1, gold=[(2, 0)], agents=["a1"])
@@ -596,19 +989,26 @@ class IntegrationTests(unittest.TestCase):
 def _run_default_episode(seed, multi):
     from src.environment.world import WumpusWorld
 
-    world = WumpusWorld(
-        width=10, height=10, pit_prob=0.1, num_wumpuses=3, num_gold=2, seed=seed
-    )
+    config = main.MULTI_WORLD_CONFIG if multi else main.SINGLE_WORLD_CONFIG
+    world = WumpusWorld(**config, seed=seed)
     target = len(world.gold)
     agents = {}
     if not multi:
         world.register_agent("agent_1", direction=Direction.EAST)
-        agents["agent_1"] = LogicalSingleAgent("agent_1", 10, 10, target)
+        agents["agent_1"] = LogicalSingleAgent(
+            "agent_1", world.width, world.height, target
+        )
         return world, agents
     for agent_id, profile, direction, _, _ in main.MULTI_AGENT_SPECS:
         world.register_agent(agent_id, direction=direction)
         agents[agent_id] = LogicalMultiAgent(
-            agent_id, 10, 10, target, direction=direction, profile=profile
+            agent_id,
+            world.width,
+            world.height,
+            target,
+            direction=direction,
+            profile=profile,
+            allow_arrow_resupply=world.allow_arrow_resupply,
         )
     return world, agents
 
