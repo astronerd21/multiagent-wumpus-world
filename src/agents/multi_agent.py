@@ -53,7 +53,8 @@ class LogicalMultiAgent(LogicalSingleAgent):
             )
             self._wounded_candidates = (
                 self._shot_target_candidates()
-                if percept.hit_wumpus and not percept.scream else set()
+                if percept.hit_wumpus and not percept.scream
+                else set()
             )
 
         # A scream does not identify which unknown cell on the ray was hit.
@@ -78,7 +79,8 @@ class LogicalMultiAgent(LogicalSingleAgent):
             # Re-observe an old stench from a safe cell instead of guessing
             # which cell the arrow hit. A fresh percept can clear the area.
             goals = {
-                pos for pos in self.stench_positions
+                pos
+                for pos in self.stench_positions
                 if pos != self.pos and set(self._get_neighbors(pos)) & set(saved_path)
             }
             if goals and not self.action_queue:
@@ -92,8 +94,10 @@ class LogicalMultiAgent(LogicalSingleAgent):
                 self._returning_for_arrow = False
                 self._resupply_blocked = True
             elif (
-                self.allow_arrow_resupply and not percept.bump
-                and previous_pos != (0, 0) and self.pos == (0, 0)
+                self.allow_arrow_resupply
+                and not percept.bump
+                and previous_pos != (0, 0)
+                and self.pos == (0, 0)
             ):
                 self.has_arrow = True
                 self._returning_for_arrow = False
@@ -117,9 +121,9 @@ class LogicalMultiAgent(LogicalSingleAgent):
         return candidates
 
     def _has_attack_evidence(self) -> bool:
-        return bool(self._wounded_candidates) or (
-            self.last_percept.stench
-            and len(set(self._get_neighbors(self.pos)) - self.no_wumpus) == 1
+        return bool(self._wounded_candidates) or any(
+            len(set(self._get_neighbors(pos)) - self.no_wumpus) == 1
+            for pos in self.stench_positions
         )
 
     def choose_action(self) -> Action:
@@ -131,7 +135,8 @@ class LogicalMultiAgent(LogicalSingleAgent):
             return super().choose_action()
 
         if (
-            self.allow_arrow_resupply and not self.has_arrow
+            self.allow_arrow_resupply
+            and not self.has_arrow
             and self.gold_count < self.target_gold
             and self._has_attack_evidence()
         ):
@@ -141,7 +146,11 @@ class LogicalMultiAgent(LogicalSingleAgent):
                 if self.pos == (0, 0):
                     # Resupply requires actually leaving and re-entering home.
                     neighbor = next(
-                        (cell for cell in self._get_neighbors(self.pos) if cell in self.safe),
+                        (
+                            cell
+                            for cell in self._get_neighbors(self.pos)
+                            if cell in self.safe
+                        ),
                         None,
                     )
                     if neighbor is not None:

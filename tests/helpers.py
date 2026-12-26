@@ -20,11 +20,18 @@ def make_world(
     agents: Iterable[str] = (),
     seed: int = 0,
     wumpus_hp: int = 1,
+    allow_arrow_resupply: bool = False,
 ) -> WumpusWorld:
     """Epmty wolrd, hazards/gold placed by hand."""
     world = WumpusWorld(
-        width=width, height=height, pit_prob=0.0, num_wumpuses=0, num_gold=0,
-        seed=seed, wumpus_hp=wumpus_hp,
+        width=width,
+        height=height,
+        pit_prob=0.0,
+        num_wumpuses=0,
+        num_gold=0,
+        seed=seed,
+        wumpus_hp=wumpus_hp,
+        allow_arrow_resupply=allow_arrow_resupply,
     )
     world.pits = set(pits)
     world.wumpuses = set(wumpuses)

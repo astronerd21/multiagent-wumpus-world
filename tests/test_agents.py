@@ -162,9 +162,8 @@ class StenchInferenceTests(unittest.TestCase):
         self.assertIn((0, 2), a.no_wumpus)
 
     def test_wounded_hit_keeps_shot_path_unknown_and_stench(self):
-        # The current World removes a Wumpus on the first hit, so hit_wumpus
-        # without scream cannot occur there. The agent still handles it, so
-        # the branch is exercised via a hand-built percept.
+        # With the default wumpus_hp=1 (single-agent mode), the first hit kills
+        # immediately, so this branch is exercised via a hand-built percept.
         a = make_agent()
         a.stench_positions.add((0, 0))
         a.shot_path = [(1, 0), (2, 0)]
@@ -552,9 +551,14 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
                 a = self.agent()
                 a.shot_path = [(1, 0), (2, 0), (3, 0)]
                 a.stench_positions.add((2, 1))
-                observe(a, Percept(stench=True, hit_wumpus=True, scream=scream),
-                        last_action=Action.SHOOT)
-                self.assertEqual(a.shot_observations, [((0, 0), Direction.EAST, True, scream)])
+                observe(
+                    a,
+                    Percept(stench=True, hit_wumpus=True, scream=scream),
+                    last_action=Action.SHOOT,
+                )
+                self.assertEqual(
+                    a.shot_observations, [((0, 0), Direction.EAST, True, scream)]
+                )
                 self.assertFalse(a.has_arrow)
                 self.assertFalse({(1, 0), (2, 0), (3, 0)} & a.no_wumpus)
                 self.assertIn((2, 1), a.stench_positions)
@@ -636,6 +640,27 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         a.no_wumpus.update({(0, 0), (1, 1)})
         self.assertEqual(a.choose_action(), MOVE)
 
+    def test_deduced_target_resupply_continues_across_stench_free_cell(self):
+        a = self.agent()
+        a.pos, a.direction, a.has_arrow = (2, 0), Direction.WEST, False
+        a.safe = {(0, 0), (1, 0), (2, 0)}
+        a.visited = {(0, 0), (1, 0), (2, 0)}
+        a.no_wumpus = {(0, 0), (1, 0), (2, 0), (2, 1)}
+        a.stench_positions.add((2, 0))
+        a.last_percept = Percept(stench=True)
+
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=False), last_action=MOVE)
+        self.assertEqual(a.pos, (1, 0))
+        self.assertTrue(a._returning_for_arrow)
+        self.assertEqual(list(a.action_queue), [MOVE])
+
+        self.assertEqual(a.choose_action(), MOVE)
+        observe(a, Percept(stench=False), last_action=MOVE)
+        self.assertEqual(a.pos, (0, 0))
+        self.assertTrue(a.has_arrow)
+        self.assertFalse(a._returning_for_arrow)
+
     def test_resupply_disabled_bump_and_standing_still(self):
         for enabled, pos, direction, percept, action in (
             (False, (1, 0), Direction.WEST, Percept(), MOVE),
@@ -684,14 +709,23 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertEqual(a.choose_action(), Action.CLIMB)
 
     def test_environment_resupply_and_second_shot_episode(self):
-        w = make_world(width=4, height=1, wumpuses=[(2, 0)], gold=[(3, 0)], agents=["a"], wumpus_hp=2)
+        w = make_world(
+            width=4,
+            height=1,
+            wumpuses=[(2, 0)],
+            gold=[(3, 0)],
+            agents=["a"],
+            wumpus_hp=2,
+        )
         w.allow_arrow_resupply = True
         a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
         play(w, {"a": a})
         self.assertTrue(w.agents["a"].escaped)
         self.assertEqual(w.agents["a"].gold_count, 1)
-        self.assertEqual([(hit, scream) for _, _, hit, scream in a.shot_observations],
-                         [(True, False), (True, True)])
+        self.assertEqual(
+            [(hit, scream) for _, _, hit, scream in a.shot_observations],
+            [(True, False), (True, True)],
+        )
 
     def test_setup_passes_world_resupply_setting(self):
         world, agents, _ = main._setup_world_and_agents(seed=1, mode="multi")
@@ -718,7 +752,9 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertEqual(a._unavailable_resupply, ((2, 0), frozenset(a.safe)))
 
     def test_other_agent_kill_and_fresh_percept_invalidate_wounded_candidate(self):
-        w = make_world(width=2, height=1, wumpuses=[(1, 0)], agents=["a", "b"], wumpus_hp=2)
+        w = make_world(
+            width=2, height=1, wumpuses=[(1, 0)], agents=["a", "b"], wumpus_hp=2
+        )
         w.allow_arrow_resupply = True
         a = LogicalMultiAgent("a", 2, 1, 1, allow_arrow_resupply=True)
         a.perceive(w.get_percept("a"))
@@ -739,8 +775,9 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertFalse(a._has_attack_evidence())
 
     def test_confirmed_first_target_excludes_cells_behind_it(self):
-        w = make_world(width=4, height=1, wumpuses=[(2, 0)], agents=["a", "b"],
-                       wumpus_hp=2)
+        w = make_world(
+            width=4, height=1, wumpuses=[(2, 0)], agents=["a", "b"], wumpus_hp=2
+        )
         w.allow_arrow_resupply = True
         a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
         b = LogicalMultiAgent("b", 4, 1, 1, allow_arrow_resupply=True)
@@ -772,8 +809,9 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertFalse(a._returning_for_arrow)
 
     def test_historical_confirmation_behind_unknown_does_not_identify_hit(self):
-        w = make_world(width=5, height=2, wumpuses=[(2, 0), (3, 0)],
-                       agents=["a"], wumpus_hp=2)
+        w = make_world(
+            width=5, height=2, wumpuses=[(2, 0), (3, 0)], agents=["a"], wumpus_hp=2
+        )
         a = LogicalMultiAgent("a", 5, 2, 1, allow_arrow_resupply=True)
         a.perceive(w.get_percept("a"))
         # An older stench would have had (3, 0) as its sole candidate; it
@@ -791,7 +829,9 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertIn((3, 0), a._wounded_candidates)
 
     def test_stench_free_percept_does_not_clear_entire_ambiguous_ray(self):
-        w = make_world(width=4, height=1, wumpuses=[(3, 0)], agents=["a", "b"], wumpus_hp=2)
+        w = make_world(
+            width=4, height=1, wumpuses=[(3, 0)], agents=["a", "b"], wumpus_hp=2
+        )
         a = LogicalMultiAgent("a", 4, 1, 1, allow_arrow_resupply=True)
         a.perceive(w.get_percept("a"))
         a.shot_path = [(1, 0), (2, 0), (3, 0)]
@@ -809,7 +849,9 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         self.assertTrue(a._has_attack_evidence())
 
     def test_new_evidence_cancels_in_progress_resupply_plan(self):
-        w = make_world(width=3, height=1, wumpuses=[(2, 0)], agents=["a", "b"], wumpus_hp=2)
+        w = make_world(
+            width=3, height=1, wumpuses=[(2, 0)], agents=["a", "b"], wumpus_hp=2
+        )
         w.allow_arrow_resupply = True
         a = LogicalMultiAgent("a", 3, 1, 1, allow_arrow_resupply=True)
         a.perceive(w.get_percept("a"))
@@ -844,8 +886,16 @@ class MultiAgentShotAndResupplyTests(unittest.TestCase):
         # Both agents independently observe the stench and visit (1, 1).
         for action in (MOVE, Action.TURN_LEFT, MOVE):
             move_agent(a, action)
-        for action in (MOVE, Action.TURN_LEFT, MOVE, Action.TURN_LEFT, MOVE,
-                       Action.TURN_LEFT, MOVE, Action.TURN_LEFT):
+        for action in (
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+            MOVE,
+            Action.TURN_LEFT,
+        ):
             move_agent(b, action)
         self.assertIn((1, 0), a.stench_positions)
         a.visited.update(a.safe)
@@ -939,19 +989,26 @@ class IntegrationTests(unittest.TestCase):
 def _run_default_episode(seed, multi):
     from src.environment.world import WumpusWorld
 
-    world = WumpusWorld(
-        width=10, height=10, pit_prob=0.1, num_wumpuses=3, num_gold=2, seed=seed
-    )
+    config = main.MULTI_WORLD_CONFIG if multi else main.SINGLE_WORLD_CONFIG
+    world = WumpusWorld(**config, seed=seed)
     target = len(world.gold)
     agents = {}
     if not multi:
         world.register_agent("agent_1", direction=Direction.EAST)
-        agents["agent_1"] = LogicalSingleAgent("agent_1", 10, 10, target)
+        agents["agent_1"] = LogicalSingleAgent(
+            "agent_1", world.width, world.height, target
+        )
         return world, agents
     for agent_id, profile, direction, _, _ in main.MULTI_AGENT_SPECS:
         world.register_agent(agent_id, direction=direction)
         agents[agent_id] = LogicalMultiAgent(
-            agent_id, 10, 10, target, direction=direction, profile=profile
+            agent_id,
+            world.width,
+            world.height,
+            target,
+            direction=direction,
+            profile=profile,
+            allow_arrow_resupply=world.allow_arrow_resupply,
         )
     return world, agents
 
