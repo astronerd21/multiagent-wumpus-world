@@ -42,7 +42,7 @@ class MessageBus:
         remaining_messages = []
 
         for message in self.messages:
-            if message.step > step:
+            if message.step >= step:
                 remaining_messages.append(message)
                 continue
 

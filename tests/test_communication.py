@@ -23,7 +23,7 @@ class MessageBusTests(unittest.TestCase):
         )
 
         self.bus.send(message)
-        inboxes = self.bus.deliver(self.agents, step=1)
+        inboxes = self.bus.deliver(self.agents, step=2)
 
         self.assertEqual(inboxes["a1"], [])
         self.assertEqual(inboxes["a2"], [message])
@@ -41,7 +41,7 @@ class MessageBusTests(unittest.TestCase):
         )
 
         self.bus.send(message)
-        inboxes = self.bus.deliver(self.agents, step=1)
+        inboxes = self.bus.deliver(self.agents, step=2)
 
         self.assertEqual(inboxes["a1"], [])
         self.assertEqual(inboxes["a2"], [])
@@ -60,7 +60,7 @@ class MessageBusTests(unittest.TestCase):
         )
 
         self.bus.send(message)
-        inboxes = self.bus.deliver(self.agents, step=1)
+        inboxes = self.bus.deliver(self.agents, step=2)
 
         self.assertEqual(inboxes["a2"], [message])
         self.assertNotIn("a3", inboxes)
@@ -80,7 +80,7 @@ class MessageBusTests(unittest.TestCase):
             )
             self.bus.send(message)
 
-        inboxes = self.bus.deliver(self.agents, step=1)
+        inboxes = self.bus.deliver(self.agents, step=2)
 
         self.assertEqual(inboxes["a1"], [])
         self.assertEqual(inboxes["a2"], [])
@@ -110,7 +110,7 @@ class MessageBusTests(unittest.TestCase):
         self.bus.send(first)
         self.bus.send(second)
 
-        inboxes = self.bus.deliver(self.agents, step=1)
+        inboxes = self.bus.deliver(self.agents, step=2)
 
         self.assertEqual(inboxes["a3"], [first, second])
         self.assertEqual(inboxes["a4"], [first, second])
@@ -129,6 +129,8 @@ class MessageBusTests(unittest.TestCase):
         inboxes = self.bus.deliver(self.agents, step=1)
         self.assertEqual(inboxes["a2"], [])
         inboxes = self.bus.deliver(self.agents, step=2)
+        self.assertEqual(inboxes["a2"], [])
+        inboxes = self.bus.deliver(self.agents, step=3)
         self.assertEqual(inboxes["a2"], [message])
 
     def test_messages_are_delivered_only_once(self):
@@ -142,10 +144,30 @@ class MessageBusTests(unittest.TestCase):
         self.bus.send(message)
 
         inboxes = self.bus.deliver(self.agents, step=1)
-        self.assertEqual(inboxes["a2"], [message])
-        inboxes = self.bus.deliver(self.agents, step=2)
         self.assertEqual(inboxes["a2"], [])
+        inboxes = self.bus.deliver(self.agents, step=2)
+        self.assertEqual(inboxes["a2"], [message])
+        inboxes = self.bus.deliver(self.agents, step=3)
+        self.assertEqual(inboxes["a2"], [])
+
         self.assertEqual(self.bus.message_count, 1)
+
+    def test_messages_are_not_delivered_in_same_step(self):
+        message = Message(
+            sender_id="a1",
+            msg_type=MessageType.GOLD_PICKED,
+            payload={"pos": (2, 0)},
+            step=1,
+        )
+
+        self.bus.send(message)
+        inboxes = self.bus.deliver(self.agents, step=1)
+
+        for agent_id in self.agents:
+            self.assertEqual(inboxes[agent_id], [])
+
+        inboxes = self.bus.deliver(self.agents, step=2)
+        self.assertEqual(inboxes["a2"], [message])
 
 
 if __name__ == "__main__":
