@@ -9,6 +9,12 @@ class MessageType(Enum):
     SHOT_RESULT = auto()
     GOLD_PICKED = auto()
     AGENT_DEAD = auto()
+    CFP = auto()
+    BID = auto()
+    ACCEPT = auto()
+    REJECT = auto()
+    DONE = auto()
+    CANCEL = auto()
 
 
 @dataclass(frozen=True)
