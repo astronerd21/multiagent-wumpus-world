@@ -8,7 +8,7 @@ Cell = tuple[int, int]
 TaskKey = tuple["TaskType", Cell]
 
 DEFAULT_BID_WINDOW = 2
-DEFAULT_TASK_TTL = 15
+DEFAULT_TASK_TTL = 45
 
 
 class TaskType(str, Enum):
