@@ -1,6 +1,7 @@
 import unittest
 
 import main
+from src.communication.message_bus import Message, MessageBus, MessageType
 from src.agents.multi_agent import LogicalMultiAgent
 from src.agents.single_agent import LogicalSingleAgent
 from src.environment.models import Action, Direction, Percept
@@ -1062,6 +1063,404 @@ class InvariantAndDeterminismTests(unittest.TestCase):
             for multi in (False, True):
                 with self.subTest(seed=seed, multi=multi):
                     self.assertEqual(outcome(seed, multi), outcome(seed, multi))
+
+
+def _run_variant_b_episode(seed, before_step=None):
+    from src.environment.world import WumpusWorld
+
+    world = WumpusWorld(**main.MULTI_WORLD_CONFIG, seed=seed)
+    target = len(world.gold)
+    bus = MessageBus()
+    agents = {}
+    for agent_id, profile, direction, _, _ in main.MULTI_AGENT_SPECS:
+        world.register_agent(agent_id, direction=direction)
+        agents[agent_id] = LogicalMultiAgent(
+            agent_id,
+            world.width,
+            world.height,
+            target,
+            direction=direction,
+            profile=profile,
+            allow_arrow_resupply=world.allow_arrow_resupply,
+        )
+
+    percepts = {aid: world.get_percept(aid) for aid in agents}
+    for aid, agent in agents.items():
+        agent.perceive(percepts[aid])
+        for msg in agent.drain_outbox(step=0):
+            bus.send(msg)
+    for aid, msgs in bus.deliver(world.agents, step=1).items():
+        agents[aid].receive_messages(msgs)
+
+    while not world.is_done():
+        if before_step:
+            before_step(world, agents)
+        actions = {
+            aid: agent.choose_action()
+            for aid, agent in agents.items()
+            if world.agents[aid].alive and not world.agents[aid].escaped
+        }
+        previously_alive = {aid for aid, s in world.agents.items() if s.alive}
+        percepts = world.step(actions)
+        for aid, agent in agents.items():
+            state = world.agents[aid]
+            if aid in previously_alive and not state.alive:
+                bus.send(
+                    Message(
+                        sender_id=aid,
+                        msg_type=MessageType.AGENT_DEAD,
+                        payload={"pos": state.position},
+                        step=world.step_count,
+                    )
+                )
+            elif state.alive and not state.escaped:
+                agent.perceive(percepts[aid])
+                for msg in agent.drain_outbox(step=world.step_count):
+                    bus.send(msg)
+        for aid, msgs in bus.deliver(world.agents, step=world.step_count + 1).items():
+            agents[aid].receive_messages(msgs)
+
+    return world, agents, bus
+
+
+class VariantBCommunicationTests(unittest.TestCase):
+    def test_outbox_emits_cell_percept_on_first_visit_and_stench_change_only(self):
+        a = make_multi_agent(agent_id="a")
+        observe(a, Percept(breeze=False, stench=True), pos=(0, 0))
+        msgs = a.drain_outbox(step=0)
+        self.assertEqual(len(msgs), 1)
+        self.assertEqual(msgs[0].msg_type, MessageType.CELL_PERCEPT)
+        self.assertEqual(
+            msgs[0].payload, {"pos": (0, 0), "breeze": False, "stench": True}
+        )
+        self.assertEqual(a.drain_outbox(step=0), [])
+
+        observe(a, Percept(breeze=False, stench=True), last_action=Action.TURN_LEFT)
+        self.assertEqual(a.drain_outbox(step=1), [])
+
+        observe(a, Percept(breeze=False, stench=False), last_action=Action.NO_OP)
+        changed = a.drain_outbox(step=2)
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(
+            changed[0].payload, {"pos": (0, 0), "breeze": False, "stench": False}
+        )
+
+        observe(a, Percept(breeze=False, stench=False), last_action=Action.NO_OP)
+        self.assertEqual(a.drain_outbox(step=3), [])
+
+    def test_receive_cell_percept_updates_beliefs_and_ignores_stale_stench_and_self(
+        self,
+    ):
+        a = make_multi_agent(agent_id="a")
+        self_msg = Message(
+            sender_id="a",
+            msg_type=MessageType.CELL_PERCEPT,
+            payload={"pos": (2, 2), "breeze": False, "stench": False},
+            step=1,
+        )
+        stench_msg = Message(
+            sender_id="b",
+            msg_type=MessageType.CELL_PERCEPT,
+            payload={"pos": (1, 0), "breeze": False, "stench": True},
+            step=1,
+        )
+        a.receive_messages([self_msg, stench_msg])
+        self.assertNotIn((2, 2), a.team_visited)
+        self.assertIn((1, 0), a.team_visited)
+        self.assertNotIn((1, 0), a.visited)
+        self.assertIn((1, 0), a.safe)
+        self.assertIn((1, 0), a.stench_positions)
+
+        clear_msg = Message(
+            sender_id="c",
+            msg_type=MessageType.CELL_PERCEPT,
+            payload={"pos": (1, 0), "breeze": False, "stench": False},
+            step=2,
+        )
+        stale_msg = Message(
+            sender_id="b",
+            msg_type=MessageType.CELL_PERCEPT,
+            payload={"pos": (1, 0), "breeze": False, "stench": True},
+            step=1,
+        )
+        a.receive_messages([clear_msg])
+        a.receive_messages([stale_msg])
+        self.assertNotIn((1, 0), a.stench_positions)
+        self.assertTrue({(2, 0), (1, 1)} <= a.no_wumpus)
+
+    def test_shot_result_emission_has_no_coordinates_and_handles_all_outcomes(self):
+        cases = [
+            (Percept(hit_wumpus=False, scream=True), "miss"),
+            (Percept(hit_wumpus=True, scream=False), "hit"),
+            (Percept(hit_wumpus=True, scream=True), "kill"),
+        ]
+        for percept, expected in cases:
+            with self.subTest(expected=expected):
+                a = make_multi_agent(agent_id="a", width=4, height=1)
+                a.shot_path = [(1, 0), (2, 0), (3, 0)]
+                observe(a, percept, last_action=Action.SHOOT)
+                shot_msgs = [
+                    m
+                    for m in a.drain_outbox(step=1)
+                    if m.msg_type == MessageType.SHOT_RESULT
+                ]
+                self.assertEqual(len(shot_msgs), 1)
+                self.assertEqual(
+                    shot_msgs[0].payload,
+                    {
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": expected,
+                    },
+                )
+
+        empty = make_multi_agent(agent_id="a", width=4, height=1)
+        empty.has_arrow = False
+        observe(empty, Percept(), last_action=Action.SHOOT)
+        shot_msgs = [
+            m
+            for m in empty.drain_outbox(step=1)
+            if m.msg_type == MessageType.SHOT_RESULT
+        ]
+        self.assertEqual(shot_msgs, [])
+
+    def test_receive_shot_result_conservative_inference(self):
+        a = make_multi_agent(agent_id="a", width=5, height=1)
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "hit",
+                    },
+                    step=1,
+                )
+            ]
+        )
+        self.assertEqual(a.no_wumpus, {(0, 0)})
+        self.assertEqual(len(a.team_shot_observations), 1)
+
+        a.no_wumpus.add((1, 0))
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                    },
+                    step=2,
+                )
+            ]
+        )
+        self.assertIn((2, 0), a.no_wumpus)
+        self.assertNotIn((3, 0), a.no_wumpus)
+        self.assertNotIn((4, 0), a.no_wumpus)
+
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="c",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "miss",
+                    },
+                    step=3,
+                )
+            ]
+        )
+        self.assertTrue({(1, 0), (2, 0), (3, 0), (4, 0)} <= a.no_wumpus)
+
+    def test_simultaneous_kills_and_post_kill_percept_do_not_clear_second_cell(self):
+        a = make_multi_agent(agent_id="a", width=5, height=1)
+        a.no_wumpus.add((1, 0))
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="d",
+                    msg_type=MessageType.CELL_PERCEPT,
+                    payload={"pos": (2, 0), "breeze": False, "stench": True},
+                    step=1,
+                ),
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                    },
+                    step=1,
+                ),
+                Message(
+                    sender_id="c",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (1, 0),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                    },
+                    step=1,
+                ),
+            ]
+        )
+        self.assertIn((2, 0), a.no_wumpus)
+        self.assertNotIn((3, 0), a.no_wumpus)
+
+    def test_gold_picked_tracks_team_gold_deduplicates_and_triggers_return(self):
+        a = make_multi_agent(agent_id="a", width=4, height=1, target_gold=2)
+        observe(a, Percept(), pos=(0, 0))
+        a.drain_outbox(step=0)
+        observe(a, Percept(glitter=True), pos=(1, 0))
+        self.assertEqual(a.choose_action(), Action.GRAB)
+        observe(a, Percept(grabbed_gold=True), last_action=Action.GRAB)
+        gold_msgs = [
+            m for m in a.drain_outbox(step=1) if m.msg_type == MessageType.GOLD_PICKED
+        ]
+        self.assertEqual([m.payload for m in gold_msgs], [{"pos": (1, 0)}])
+
+        b = make_multi_agent(agent_id="b", width=4, height=1, target_gold=2)
+        b.pos = (2, 0)
+        b.direction = Direction.WEST
+        b.safe = {(0, 0), (1, 0), (2, 0), (3, 0)}
+        b.visited = {(0, 0), (2, 0)}
+        b.action_queue.extend([Action.TURN_LEFT, MOVE])
+        b.receive_messages(
+            [
+                Message("a", MessageType.GOLD_PICKED, {"pos": (1, 0)}, step=1),
+                Message("a", MessageType.GOLD_PICKED, {"pos": (1, 0)}, step=2),
+                Message("c", MessageType.GOLD_PICKED, {"pos": (3, 0)}, step=2),
+                Message("a", MessageType.AGENT_DEAD, {"pos": (1, 0)}, step=3),
+            ]
+        )
+        self.assertEqual(b.gold_count, 0)
+        self.assertEqual(b.team_gold_count, 2)
+        self.assertFalse(b.action_queue)
+        self.assertEqual(b.choose_action(), Action.NO_OP)
+
+        c = make_multi_agent(agent_id="c", width=4, height=1, target_gold=2)
+        c.pos = (2, 0)
+        c.direction = Direction.WEST
+        c.safe = {(0, 0), (1, 0), (2, 0), (3, 0)}
+        c.visited = {(0, 0), (2, 0)}
+        c.receive_messages(
+            [
+                Message("a", MessageType.GOLD_PICKED, {"pos": (1, 0)}, step=1),
+                Message("b", MessageType.GOLD_PICKED, {"pos": (3, 0)}, step=2),
+            ]
+        )
+        self.assertEqual(c.choose_action(), MOVE)
+
+    def test_agent_dead_marks_permanent_hazard_and_excludes_from_movement_and_risk(
+        self,
+    ):
+        a = make_multi_agent(agent_id="a", width=3, height=2, target_gold=1)
+        observe(a, Percept(breeze=True), pos=(0, 0))
+        a.receive_messages(
+            [Message("b", MessageType.AGENT_DEAD, {"pos": (1, 0)}, step=1)]
+        )
+        self.assertIn((1, 0), a.hazards)
+        self.assertNotIn((1, 0), a.safe)
+        self.assertIsNone(a._find_path((0, 0), {(1, 0)}))
+        self.assertEqual(a._risk_move_path(), [(0, 0), (0, 1)])
+
+        a.receive_messages(
+            [
+                Message(
+                    "c",
+                    MessageType.SHOT_RESULT,
+                    {
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "miss",
+                    },
+                    step=2,
+                )
+            ]
+        )
+        self.assertNotIn((1, 0), a.safe)
+        self.assertIn((1, 0), a.hazards)
+
+    def test_team_visited_exploration_and_risk_moves_restricted_by_own_gold(self):
+        a = make_multi_agent(agent_id="a", width=3, height=2, target_gold=1)
+        observe(a, Percept(), pos=(0, 0))
+        a.receive_messages(
+            [
+                Message(
+                    "b",
+                    MessageType.CELL_PERCEPT,
+                    {"pos": (1, 0), "breeze": False, "stench": False},
+                    step=1,
+                )
+            ]
+        )
+        self.assertIn((1, 0), a.team_visited)
+        self.assertNotIn((1, 0), a.visited)
+        self.assertNotIn((1, 0), a._explore_targets())
+        self.assertIn((0, 1), a._explore_targets())
+
+        r = make_multi_agent(agent_id="r", width=3, height=2, target_gold=2)
+        observe(r, Percept(), pos=(0, 0))
+        r.receive_messages(
+            [
+                Message(
+                    "b",
+                    MessageType.CELL_PERCEPT,
+                    {"pos": (1, 0), "breeze": True, "stench": False},
+                    step=1,
+                ),
+                Message("b", MessageType.GOLD_PICKED, {"pos": (2, 1)}, step=1),
+            ]
+        )
+        self.assertEqual(r.gold_count, 0)
+        self.assertEqual(r.team_gold_count, 1)
+        self.assertEqual(r._risk_move_path(), [(0, 0), (1, 0), (2, 0)])
+
+        r.gold_count = 1
+        self.assertIsNone(r._risk_move_path())
+
+    def test_variant_b_bus_integration_preserves_safety_and_determinism(self):
+        violations = []
+
+        def check(world, agents):
+            for aid, agent in agents.items():
+                state = world.agents[aid]
+                if not state.alive or state.escaped:
+                    continue
+                bad = agent.safe & (world.pits | world.wumpuses)
+                if bad:
+                    violations.append((world.step_count, aid, sorted(bad)))
+
+        for seed in range(40):
+            violations.clear()
+            world, agents, bus = _run_variant_b_episode(seed, before_step=check)
+            with self.subTest(seed=seed):
+                self.assertEqual(violations, [])
+                self.assertTrue(world.is_done())
+                self.assertLessEqual(world.step_count, world.max_steps)
+                for state in world.agents.values():
+                    self.assertFalse(state.escaped and not state.alive)
+                if seed < 4:
+                    w2, _, b2 = _run_variant_b_episode(seed)
+                    self.assertEqual(world.step_count, w2.step_count)
+                    self.assertEqual(bus.message_count, b2.message_count)
+                    self.assertEqual(
+                        {
+                            aid: (s.position, s.alive, s.escaped, s.gold_count, s.score)
+                            for aid, s in world.agents.items()
+                        },
+                        {
+                            aid: (s.position, s.alive, s.escaped, s.gold_count, s.score)
+                            for aid, s in w2.agents.items()
+                        },
+                    )
 
 
 if __name__ == "__main__":
