@@ -126,19 +126,28 @@ def run_episode(
         print(f"=== Starting {mode.title()} Episode (seed={seed}{header_variant}) ===")
         print(world.render_ascii())
 
+    for agent_id, agent in agents.items():
+        state = world.agents[agent_id]
+        if state.alive and not state.escaped:
+            agent.perceive(percepts[agent_id])
+
     while not world.is_done():
         actions: dict[str, Action] = {}
         for agent_id, agent in agents.items():
             state = world.agents[agent_id]
             if not state.alive or state.escaped:
                 continue
-            agent.perceive(percepts[agent_id])
             action = agent.choose_action()
             actions[agent_id] = action
             if action != Action.NO_OP:
                 total_actions += 1
 
         percepts = world.step(actions)
+
+        for agent_id, agent in agents.items():
+            state = world.agents[agent_id]
+            if state.alive and not state.escaped:
+                agent.perceive(percepts[agent_id])
 
         if verbose:
             action_summary = ", ".join(
@@ -328,6 +337,10 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
         new_world, new_agents, new_percepts = _setup_world_and_agents(
             seed=sim_seed, mode=mode, variant=variant
         )
+        for agent_id, agent in new_agents.items():
+            state = new_world.agents[agent_id]
+            if state.alive and not state.escaped:
+                agent.perceive(new_percepts[agent_id])
         new_visited = {state.position for state in new_world.agents.values()}
         return new_world, new_agents, new_percepts, new_visited
 
@@ -416,10 +429,15 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
             state = world.agents[agent_id]
             if not state.alive or state.escaped:
                 continue
-            agent.perceive(percepts[agent_id])
             actions[agent_id] = agent.choose_action()
 
         percepts = world.step(actions)
+
+        for agent_id, agent in agents.items():
+            state = world.agents[agent_id]
+            if state.alive and not state.escaped:
+                agent.perceive(percepts[agent_id])
+
         return get_board_state(), format_status(), world.is_done()
 
     def reset_simulation():

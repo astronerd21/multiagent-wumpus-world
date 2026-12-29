@@ -74,6 +74,29 @@ class LogicalMultiAgent(LogicalSingleAgent):
         self._outbox.clear()
         return messages
 
+    def _apply_killed_cell(self, cell: tuple[int, int]) -> None:
+        self.no_wumpus.add(cell)
+        for neighbor in self._get_neighbors(cell):
+            self.stench_positions.discard(neighbor)
+
+    def _queue_reobserve_path(self, ray_cells: Iterable[tuple[int, int]]) -> None:
+        if (
+            self.team_gold_count >= self.target_gold
+            or self.action_queue
+            or self._returning_for_arrow
+        ):
+            return
+        ray_set = set(ray_cells)
+        goals = {
+            pos
+            for pos in self.stench_positions
+            if pos != self.pos and set(self._get_neighbors(pos)) & ray_set
+        }
+        if goals:
+            path = self._find_path(self.pos, goals)
+            if path and len(path) > 1:
+                self.action_queue.extend(self._path_to_actions(path))
+
     def receive_messages(self, messages: Iterable[Message]) -> None:
         """Integrate factual messages received from teammates."""
         incoming = [msg for msg in messages if msg.sender_id != self.agent_id]
@@ -82,6 +105,7 @@ class LogicalMultiAgent(LogicalSingleAgent):
 
         was_gold_complete = self.team_gold_count >= self.target_gold
         hazard_added = False
+        reobserve_ray_cells: set[tuple[int, int]] = set()
 
         # Process chronologically; apply SHOT_RESULT before CELL_PERCEPT per step.
         messages_by_step: dict[int, list[Message]] = {}
@@ -104,27 +128,21 @@ class LogicalMultiAgent(LogicalSingleAgent):
                 if msg.msg_type == MessageType.GOLD_PICKED:
                     self.team_gold_positions.add(msg.payload["pos"])
 
-            shot_msgs = [
-                msg for msg in batch if msg.msg_type == MessageType.SHOT_RESULT
-            ]
-            if shot_msgs:
-                # Snapshot prevents simultaneous kills from clearing a second cell.
-                pre_kill_no_wumpus = set(self.no_wumpus)
-                cleared_by_shots: set[tuple[int, int]] = set()
-                for msg in shot_msgs:
+            for msg in batch:
+                if msg.msg_type == MessageType.SHOT_RESULT:
                     shooter_pos = msg.payload["shooter_pos"]
                     direction = msg.payload["direction"]
                     result = msg.payload["result"]
+                    killed_cell = msg.payload.get("killed_cell")
                     self.team_shot_observations.append((shooter_pos, direction, result))
                     ray = self._ray_from(shooter_pos, direction)
                     if result == "miss":
-                        cleared_by_shots.update(ray)
+                        self.no_wumpus.update(ray)
                     elif result == "kill":
-                        for cell in ray:
-                            if cell not in pre_kill_no_wumpus:
-                                cleared_by_shots.add(cell)
-                                break
-                self.no_wumpus.update(cleared_by_shots)
+                        if killed_cell is not None:
+                            self._apply_killed_cell(killed_cell)
+                        else:
+                            reobserve_ray_cells.update(ray)
 
             for msg in batch:
                 if msg.msg_type == MessageType.CELL_PERCEPT:
@@ -142,6 +160,9 @@ class LogicalMultiAgent(LogicalSingleAgent):
         ):
             self.action_queue.clear()
             self._returning_for_arrow = False
+
+        if reobserve_ray_cells:
+            self._queue_reobserve_path(reobserve_ray_cells)
 
     def _integrate_cell_percept(
         self, pos: tuple[int, int], breeze: bool, stench: bool
@@ -190,25 +211,27 @@ class LogicalMultiAgent(LogicalSingleAgent):
         had_arrow = self.has_arrow
         shot_direction = self.direction
         saved_path = self.shot_path
+        killed_cell: tuple[int, int] | None = None
 
         if previous_action == Action.SHOOT:
             self._resupply_blocked = False
             self._unavailable_resupply = None
             if had_arrow:
+                candidates = self._shot_target_candidates()
+                if percept.hit_wumpus and percept.scream:
+                    result = "kill"
+                    self._wounded_candidates = set()
+                    if len(candidates) == 1:
+                        killed_cell = next(iter(candidates))
+                elif percept.hit_wumpus:
+                    result = "hit"
+                    self._wounded_candidates = candidates
+                else:
+                    result = "miss"
+                    self._wounded_candidates = set()
                 self.shot_observations.append(
                     (self.pos, shot_direction, percept.hit_wumpus, percept.scream)
                 )
-                self._wounded_candidates = (
-                    self._shot_target_candidates()
-                    if percept.hit_wumpus and not percept.scream
-                    else set()
-                )
-                if percept.hit_wumpus and percept.scream:
-                    result = "kill"
-                elif percept.hit_wumpus:
-                    result = "hit"
-                else:
-                    result = "miss"
                 self._outbox.append(
                     (
                         MessageType.SHOT_RESULT,
@@ -216,12 +239,13 @@ class LogicalMultiAgent(LogicalSingleAgent):
                             "shooter_pos": self.pos,
                             "direction": shot_direction,
                             "result": result,
+                            "killed_cell": killed_cell,
                         },
                     )
                 )
 
-        # Retain inherited miss handling since scream does not locate the hit cell.
-        if previous_action == Action.SHOOT and percept.hit_wumpus:
+        # Skip inherited hit guessing; retain inherited miss handling.
+        if previous_action == Action.SHOOT and (percept.hit_wumpus or not had_arrow):
             self.shot_path = []
         try:
             super().perceive(percept)
@@ -230,6 +254,10 @@ class LogicalMultiAgent(LogicalSingleAgent):
 
         if not percept.stench:
             self._stench_cleared_cells.add(self.pos)
+        if killed_cell is not None:
+            self._apply_killed_cell(killed_cell)
+            if percept.stench:
+                self.stench_positions.add(self.pos)
         self._recompute_beliefs()
 
         if previous_action == Action.GRAB and percept.grabbed_gold:
@@ -256,17 +284,14 @@ class LogicalMultiAgent(LogicalSingleAgent):
             self.action_queue.clear()
             self._returning_for_arrow = False
 
-        if previous_action == Action.SHOOT and percept.hit_wumpus and percept.scream:
-            # Re-observe stale stenches from safe cells instead of guessing the hit cell.
-            goals = {
-                pos
-                for pos in self.stench_positions
-                if pos != self.pos and set(self._get_neighbors(pos)) & set(saved_path)
-            }
-            if goals and not self.action_queue:
-                path = self._find_path(self.pos, goals)
-                if path:
-                    self.action_queue.extend(self._path_to_actions(path))
+        if (
+            previous_action == Action.SHOOT
+            and had_arrow
+            and percept.hit_wumpus
+            and percept.scream
+            and killed_cell is None
+        ):
+            self._queue_reobserve_path(saved_path)
 
         if previous_action == Action.MOVE_FORWARD:
             if percept.bump and self._returning_for_arrow:
@@ -304,13 +329,7 @@ class LogicalMultiAgent(LogicalSingleAgent):
         return confirmed
 
     def _shot_target_candidates(self) -> set[tuple[int, int]]:
-        """Use only the last, pre-shot local percept to bound the ray."""
-        confirmed = set()
-        if self.last_percept.stench:
-            neighbors = set(self._get_neighbors(self.pos)) - self.no_wumpus
-            if len(neighbors) == 1:
-                confirmed = neighbors
-
+        confirmed = self._confirmed_wumpus_cells()
         candidates = set()
         for cell in self.shot_path:
             if cell not in self.no_wumpus:
@@ -402,27 +421,27 @@ class LogicalMultiAgent(LogicalSingleAgent):
         return Action.SHOOT
 
     def _estimate_danger(self, cell: tuple[int, int]) -> float:
-        pit_risk = 0.0
-        if cell not in self.no_pit:
-            for pos in self.breeze_positions:
-                if cell in self._get_neighbors(pos):
-                    unknown = set(self._get_neighbors(pos)) - self.no_pit
-                    if unknown:
-                        pit_risk = max(pit_risk, 1.0 / len(unknown))
-            if pit_risk == 0.0:
-                pit_risk = 1.0
+        if cell not in self.no_wumpus or cell in self.confirmed_pits:
+            return 1.0
+        if cell in self.no_pit:
+            return 0.0
 
-        wumpus_risk = 0.0
-        if cell not in self.no_wumpus:
-            for pos in self.stench_positions:
-                if cell in self._get_neighbors(pos):
-                    unknown = set(self._get_neighbors(pos)) - self.no_wumpus
-                    if unknown:
-                        wumpus_risk = max(wumpus_risk, 1.0 / len(unknown))
-            if wumpus_risk == 0.0:
-                wumpus_risk = 1.0
+        seen_sets: set[frozenset[tuple[int, int]]] = set()
+        risk = 0.0
+        had_breeze = False
+        for pos in self.breeze_positions:
+            unknown = frozenset(set(self._get_neighbors(pos)) - self.no_pit)
+            if cell not in unknown:
+                continue
+            had_breeze = True
+            if unknown & self.confirmed_pits or unknown in seen_sets:
+                continue
+            seen_sets.add(unknown)
+            risk += 1.0 / len(unknown)
 
-        return 1.0 - (1.0 - pit_risk) * (1.0 - wumpus_risk)
+        if not had_breeze:
+            return 1.0
+        return min(1.0, risk)
 
     def _risk_move_path(self) -> list[tuple[int, int]] | None:
         if self.gold_count > 0:
@@ -447,7 +466,11 @@ class LogicalMultiAgent(LogicalSingleAgent):
 
         for src in sorted(safe_launch_cells):
             for cand in self._get_neighbors(src):
-                if cand in excluded or cand in seen_targets:
+                if (
+                    cand in excluded
+                    or cand not in self.no_wumpus
+                    or cand in seen_targets
+                ):
                     continue
                 seen_targets.add(cand)
                 danger = self._estimate_danger(cand)

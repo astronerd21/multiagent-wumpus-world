@@ -1188,7 +1188,7 @@ class VariantBCommunicationTests(unittest.TestCase):
         self.assertNotIn((1, 0), a.stench_positions)
         self.assertTrue({(2, 0), (1, 1)} <= a.no_wumpus)
 
-    def test_shot_result_emission_has_no_coordinates_and_handles_all_outcomes(self):
+    def test_shot_result_emission_handles_all_outcomes_and_killed_cell(self):
         cases = [
             (Percept(hit_wumpus=False, scream=True), "miss"),
             (Percept(hit_wumpus=True, scream=False), "hit"),
@@ -1211,8 +1211,35 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (0, 0),
                         "direction": Direction.EAST,
                         "result": expected,
+                        "killed_cell": None,
                     },
                 )
+
+        # Unique confirmed target on ray emits killed_cell and clears neighbor stench.
+        b = make_multi_agent(agent_id="b", width=4, height=1)
+        b.no_wumpus.add((1, 0))
+        b.stench_positions.add((1, 0))
+        b.shot_path = [(1, 0), (2, 0), (3, 0)]
+        observe(
+            b,
+            Percept(stench=False, hit_wumpus=True, scream=True),
+            last_action=Action.SHOOT,
+        )
+        shot_msgs = [
+            m for m in b.drain_outbox(step=1) if m.msg_type == MessageType.SHOT_RESULT
+        ]
+        self.assertEqual(len(shot_msgs), 1)
+        self.assertEqual(
+            shot_msgs[0].payload,
+            {
+                "shooter_pos": (0, 0),
+                "direction": Direction.EAST,
+                "result": "kill",
+                "killed_cell": (2, 0),
+            },
+        )
+        self.assertIn((2, 0), b.no_wumpus)
+        self.assertNotIn((1, 0), b.stench_positions)
 
         empty = make_multi_agent(agent_id="a", width=4, height=1)
         empty.has_arrow = False
@@ -1235,6 +1262,7 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (0, 0),
                         "direction": Direction.EAST,
                         "result": "hit",
+                        "killed_cell": None,
                     },
                     step=1,
                 )
@@ -1243,7 +1271,10 @@ class VariantBCommunicationTests(unittest.TestCase):
         self.assertEqual(a.no_wumpus, {(0, 0)})
         self.assertEqual(len(a.team_shot_observations), 1)
 
+        # Without killed_cell, a kill does not clear cells on the ray and queues re-observation.
         a.no_wumpus.add((1, 0))
+        a.safe.add((1, 0))
+        a.stench_positions.add((1, 0))
         a.receive_messages(
             [
                 Message(
@@ -1253,14 +1284,36 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (0, 0),
                         "direction": Direction.EAST,
                         "result": "kill",
+                        "killed_cell": None,
                     },
                     step=2,
+                )
+            ]
+        )
+        self.assertNotIn((2, 0), a.no_wumpus)
+        self.assertIn((1, 0), a.stench_positions)
+        self.assertEqual(list(a.action_queue), [MOVE])
+
+        # With explicit killed_cell, only that cell is cleared and its neighbor stench dropped.
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                        "killed_cell": (2, 0),
+                    },
+                    step=3,
                 )
             ]
         )
         self.assertIn((2, 0), a.no_wumpus)
         self.assertNotIn((3, 0), a.no_wumpus)
         self.assertNotIn((4, 0), a.no_wumpus)
+        self.assertNotIn((1, 0), a.stench_positions)
 
         a.receive_messages(
             [
@@ -1271,8 +1324,9 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (0, 0),
                         "direction": Direction.EAST,
                         "result": "miss",
+                        "killed_cell": None,
                     },
-                    step=3,
+                    step=4,
                 )
             ]
         )
@@ -1296,6 +1350,7 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (0, 0),
                         "direction": Direction.EAST,
                         "result": "kill",
+                        "killed_cell": None,
                     },
                     step=1,
                 ),
@@ -1306,13 +1361,120 @@ class VariantBCommunicationTests(unittest.TestCase):
                         "shooter_pos": (1, 0),
                         "direction": Direction.EAST,
                         "result": "kill",
+                        "killed_cell": None,
                     },
                     step=1,
                 ),
             ]
         )
         self.assertIn((2, 0), a.no_wumpus)
+        self.assertIn((2, 0), a.stench_positions)
         self.assertNotIn((3, 0), a.no_wumpus)
+
+    def test_simultaneous_kills_on_different_rays(self):
+        a = make_multi_agent(agent_id="a", width=4, height=4, target_gold=1)
+        a.safe.update({(0, 0), (1, 0), (0, 1)})
+        a.no_wumpus.update({(0, 0), (1, 0), (0, 1)})
+        a.stench_positions.update({(1, 0), (0, 1)})
+
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                        "killed_cell": (2, 0),
+                    },
+                    step=1,
+                ),
+                Message(
+                    sender_id="c",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 0),
+                        "direction": Direction.NORTH,
+                        "result": "kill",
+                        "killed_cell": None,
+                    },
+                    step=1,
+                ),
+            ]
+        )
+
+        # Explicit kill on EAST ray clears only (2, 0) and drops neighbor stench at (1, 0).
+        self.assertIn((2, 0), a.no_wumpus)
+        self.assertNotIn((3, 0), a.no_wumpus)
+        self.assertNotIn((1, 0), a.stench_positions)
+
+        # Ambiguous kill on NORTH ray clears nothing and queues re-observation for (0, 1).
+        self.assertNotIn((0, 2), a.no_wumpus)
+        self.assertNotIn((0, 3), a.no_wumpus)
+        self.assertIn((0, 1), a.stench_positions)
+        self.assertEqual(list(a.action_queue), [Action.TURN_LEFT, MOVE])
+
+    def test_ambiguous_kill_with_clear_front_cell_keeps_next_cell_unsafe(self):
+        # Regression for the seed=16 failure pattern: (1, 5) is clear, (1, 6) has a live Wumpus.
+        a = make_multi_agent(agent_id="a", width=10, height=10, target_gold=2)
+        a.no_wumpus.update({(1, 4), (1, 5)})
+        a.no_pit.update({(1, 5), (1, 6)})
+        a.safe.update({(1, 4), (1, 5)})
+
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="b",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (1, 4),
+                        "direction": Direction.NORTH,
+                        "result": "kill",
+                        "killed_cell": None,
+                    },
+                    step=1,
+                )
+            ]
+        )
+        self.assertNotIn((1, 6), a.no_wumpus)
+        self.assertNotIn((1, 6), a.safe)
+
+        # An explicit kill elsewhere on the ray must still leave (1, 6) untouched.
+        a.receive_messages(
+            [
+                Message(
+                    sender_id="c",
+                    msg_type=MessageType.SHOT_RESULT,
+                    payload={
+                        "shooter_pos": (0, 7),
+                        "direction": Direction.EAST,
+                        "result": "kill",
+                        "killed_cell": (1, 7),
+                    },
+                    step=2,
+                )
+            ]
+        )
+        self.assertIn((1, 7), a.no_wumpus)
+        self.assertNotIn((1, 6), a.no_wumpus)
+        self.assertNotIn((1, 6), a.safe)
+
+    def test_seed_16_variant_b_never_marks_hazard_safe(self):
+        violations = []
+
+        def check(world, agents):
+            for aid, agent in agents.items():
+                state = world.agents[aid]
+                if not state.alive or state.escaped:
+                    continue
+                bad = agent.safe & (world.pits | world.wumpuses)
+                if bad:
+                    violations.append((world.step_count, aid, sorted(bad)))
+
+        world, _, _ = _run_variant_b_episode(seed=16, before_step=check)
+        self.assertEqual(violations, [])
+        self.assertTrue(world.is_done())
 
     def test_gold_picked_tracks_team_gold_deduplicates_and_triggers_return(self):
         a = make_multi_agent(agent_id="a", width=4, height=1, target_gold=2)
