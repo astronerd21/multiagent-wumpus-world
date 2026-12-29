@@ -284,7 +284,6 @@ class SelectWinnersAndReopenTests(unittest.TestCase):
         self.assertEqual(select_winners(empty, current_step=0), AwardResult([], []))
         self.assertEqual(empty.status, TaskStatus.OPEN)
 
-        # Direkte Manipulation von task.bids an record_bid vorbei
         dup = hunt_task()
         assign(dup, "a", expires_at=7)
         dup.bids["a"] = make_bid(dup, "a", 0)
@@ -401,7 +400,6 @@ class DoneCancelAndExpiryTests(unittest.TestCase):
                 self.assertFalse(apply_cancel(task, "a"))
                 self.assertFalse(reopen_bidding(task, current_step=3))
 
-        # Bewusstes Verhalten: finale Meldungen schließen auch von Dritten
         stranger_task = hunt_task()
         assign(stranger_task, "a")
         self.assertTrue(apply_done(stranger_task, "x", TaskOutcome.KILLED))
