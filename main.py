@@ -4,6 +4,7 @@ import random
 from src.agents.base_agent import BaseAgent
 from src.agents.multi_agent import LogicalMultiAgent
 from src.agents.single_agent import LogicalSingleAgent
+from src.communication.message_bus import Message, MessageBus, MessageType
 from src.environment.models import Action, Direction
 from src.environment.world import WumpusWorld
 
@@ -28,7 +29,7 @@ MULTI_WORLD_CONFIG = {
 }
 
 VALID_VARIANTS = ("none", "comm", "cnp", "planning")
-IMPLEMENTED_VARIANTS = ("none",)
+IMPLEMENTED_VARIANTS = ("none", "comm")
 
 VARIANT_LABELS = {
     "none": "None (A)",
@@ -87,7 +88,7 @@ def _setup_world_and_agents(
         )
         world.register_agent(agent.agent_id, start_pos=(0, 0), direction=Direction.EAST)
         agents[agent.agent_id] = agent
-    elif variant == "none":
+    elif variant in ("none", "comm"):
         for agent_id, profile, direction, _, _ in MULTI_AGENT_SPECS:
             agent = LogicalMultiAgent(
                 agent_id=agent_id,
@@ -108,46 +109,76 @@ def _setup_world_and_agents(
     return world, agents, percepts
 
 
+def _initialize_simulation(seed: int, mode: str, variant: str):
+    world, agents, percepts = _setup_world_and_agents(seed, mode, variant)
+    bus = MessageBus() if variant != "none" else None
+    for agent_id, agent in agents.items():
+        state = world.agents[agent_id]
+        if state.alive and not state.escaped:
+            agent.perceive(percepts[agent_id])
+            if bus is not None:
+                for message in agent.drain_outbox(step=world.step_count):
+                    bus.send(message)
+    return world, agents, percepts, bus
+
+
+def _simulation_step(world, agents, bus=None):
+    """Deliver prior messages, act once, and process each resulting percept."""
+    if bus is not None:
+        inboxes = bus.deliver(world.agents, step=world.step_count + 1)
+        for agent_id, messages in inboxes.items():
+            agents[agent_id].receive_messages(messages)
+
+    active = {
+        agent_id
+        for agent_id, state in world.agents.items()
+        if state.alive and not state.escaped
+    }
+    actions = {
+        agent_id: agent.choose_action()
+        for agent_id, agent in agents.items()
+        if agent_id in active
+    }
+    percepts = world.step(actions)
+    for agent_id, agent in agents.items():
+        state = world.agents[agent_id]
+        if agent_id in active and not state.alive and bus is not None:
+            bus.send(
+                Message(
+                    sender_id=agent_id,
+                    msg_type=MessageType.AGENT_DEAD,
+                    payload={"pos": state.position},
+                    step=world.step_count - 1,
+                )
+            )
+        elif state.alive and not state.escaped:
+            agent.perceive(percepts[agent_id])
+            if bus is not None:
+                for message in agent.drain_outbox(step=world.step_count):
+                    bus.send(message)
+    return percepts, actions
+
+
 def run_episode(
     seed: int = 42,
     verbose: bool = True,
     mode: str = "single",
     variant: str = "none",
 ) -> dict:
-    world, agents, percepts = _setup_world_and_agents(
+    world, agents, percepts, bus = _initialize_simulation(
         seed=seed, mode=mode, variant=variant
     )
     target_gold = len(world.gold)
     total_actions = 0
-    message_count = 0
 
     if verbose:
         header_variant = f", variant={variant}" if mode == "multi" else ""
         print(f"=== Starting {mode.title()} Episode (seed={seed}{header_variant}) ===")
         print(world.render_ascii())
 
-    for agent_id, agent in agents.items():
-        state = world.agents[agent_id]
-        if state.alive and not state.escaped:
-            agent.perceive(percepts[agent_id])
-
     while not world.is_done():
-        actions: dict[str, Action] = {}
-        for agent_id, agent in agents.items():
-            state = world.agents[agent_id]
-            if not state.alive or state.escaped:
-                continue
-            action = agent.choose_action()
-            actions[agent_id] = action
-            if action != Action.NO_OP:
-                total_actions += 1
-
-        percepts = world.step(actions)
-
-        for agent_id, agent in agents.items():
-            state = world.agents[agent_id]
-            if state.alive and not state.escaped:
-                agent.perceive(percepts[agent_id])
+        percepts, actions = _simulation_step(world, agents, bus)
+        total_actions += sum(action != Action.NO_OP for action in actions.values())
 
         if verbose:
             action_summary = ", ".join(
@@ -158,6 +189,7 @@ def run_episode(
             print("-" * 30)
 
     timed_out = world.step_count >= world.max_steps
+    message_count = bus.message_count if bus is not None else 0
 
     if mode == "single":
         state = world.agents["agent_1"]
@@ -334,17 +366,13 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
     }
 
     def create_simulation(sim_seed: int, mode: str = "single", variant: str = "none"):
-        new_world, new_agents, new_percepts = _setup_world_and_agents(
+        new_world, new_agents, new_percepts, new_bus = _initialize_simulation(
             seed=sim_seed, mode=mode, variant=variant
         )
-        for agent_id, agent in new_agents.items():
-            state = new_world.agents[agent_id]
-            if state.alive and not state.escaped:
-                agent.perceive(new_percepts[agent_id])
         new_visited = {state.position for state in new_world.agents.values()}
-        return new_world, new_agents, new_percepts, new_visited
+        return new_world, new_agents, new_percepts, new_visited, new_bus
 
-    world, agents, percepts, visited = create_simulation(
+    world, agents, percepts, visited, bus = create_simulation(
         current_seed, current_mode, current_variant
     )
 
@@ -410,11 +438,11 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
         return status
 
     def start_mode(mode: str, variant: str = "none"):
-        nonlocal current_mode, current_variant, world, agents, percepts, visited
+        nonlocal current_mode, current_variant, world, agents, percepts, visited, bus
         _validate_mode_and_variant(mode, variant)
         current_mode = mode
         current_variant = variant
-        world, agents, percepts, visited = create_simulation(
+        world, agents, percepts, visited, bus = create_simulation(
             current_seed, current_mode, current_variant
         )
         return get_board_state(), format_status()
@@ -424,26 +452,14 @@ def start_gui(seed: int, initial_variant: str = "none") -> None:
         if world.is_done():
             return None
 
-        actions = {}
-        for agent_id, agent in agents.items():
-            state = world.agents[agent_id]
-            if not state.alive or state.escaped:
-                continue
-            actions[agent_id] = agent.choose_action()
-
-        percepts = world.step(actions)
-
-        for agent_id, agent in agents.items():
-            state = world.agents[agent_id]
-            if state.alive and not state.escaped:
-                agent.perceive(percepts[agent_id])
+        percepts, _ = _simulation_step(world, agents, bus)
 
         return get_board_state(), format_status(), world.is_done()
 
     def reset_simulation():
-        nonlocal current_seed, world, agents, percepts, visited
+        nonlocal current_seed, world, agents, percepts, visited, bus
         current_seed = random.randint(0, 999_999)
-        world, agents, percepts, visited = create_simulation(
+        world, agents, percepts, visited, bus = create_simulation(
             current_seed, current_mode, current_variant
         )
         return get_board_state(), format_status()
