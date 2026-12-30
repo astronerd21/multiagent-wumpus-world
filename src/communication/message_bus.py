@@ -15,6 +15,10 @@ class MessageType(Enum):
     REJECT = auto()
     DONE = auto()
     CANCEL = auto()
+    PLAN = auto()
+    REPLAN_REQUEST = auto()
+    PLAN_DONE = auto()
+    PLAN_ABORT = auto()
 
 
 @dataclass(frozen=True)
