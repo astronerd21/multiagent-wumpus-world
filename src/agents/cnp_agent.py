@@ -68,6 +68,8 @@ class CNPMultiAgent(LogicalMultiAgent):
         self._task_result: TaskOutcome | str | None = None
 
         self._pending_bid_deadline: int | None = None
+        self._dead_agents: set[str] = set()
+        self._timed_out_tasks: set[str] = set()
 
     def receive_messages(self, messages: list[Message]) -> None:
         for message in messages:
@@ -161,16 +163,27 @@ class CNPMultiAgent(LogicalMultiAgent):
 
     def _handle_cfp(self, message: Message) -> None:
         """Store tasks announced by other agents."""
+        # Ignore CFPs from dead managers
+        if message.sender_id in self._dead_agents:
+            return
+
         payload = message.payload
 
         if payload["task_id"] in self.tasks:
             task = self.tasks[payload["task_id"]]
 
+            # Do not reopen permanently closed tasks
+            if task.status == TaskStatus.CLOSED:
+                if task.task_id not in self._timed_out_tasks:
+                    return
+
             # Update the task (if bidding is reopened)
             if payload["bid_deadline_step"] > task.bid_deadline_step:
                 task.bid_deadline_step = payload["bid_deadline_step"]
-                task.slots_needed = payload["slots_needed"]
+                task.slots_needed = min(task.slots_needed, payload["slots_needed"])
                 task.status = TaskStatus.OPEN
+                task.sync_status()
+                self._timed_out_tasks.discard(task.task_id)
 
             return
 
@@ -196,6 +209,11 @@ class CNPMultiAgent(LogicalMultiAgent):
                 and task.task_id != winners[task.key].task_id
             ):
                 task.status = TaskStatus.CLOSED
+
+                # Clear pending bids for duplicate tasks
+                if self.pending_bid is task:
+                    self.pending_bid = None
+                    self._pending_bid_deadline = None
 
     def _task_path(self, task: CNPTask) -> list[tuple[int, int]] | None:
         """Find a safe path"""
@@ -291,6 +309,10 @@ class CNPMultiAgent(LogicalMultiAgent):
 
     def _handle_bid(self, message: Message, step: int) -> None:
         """Record a received bid."""
+        # Ignore bids from dead agents
+        if message.sender_id in self._dead_agents:
+            return
+
         payload = message.payload
         task = self.tasks.get(payload["task_id"])
 
@@ -445,6 +467,8 @@ class CNPMultiAgent(LogicalMultiAgent):
 
     def _execute_task(self, step: int) -> Action | None:
         """Contractor: Execute the assigned task."""
+        if self._task_result is not None:
+            return None
         if self.active_task is None:
             return None
 
@@ -471,6 +495,8 @@ class CNPMultiAgent(LogicalMultiAgent):
             self.last_action = actions[0]
             return self.last_action
 
+        if task.task_type != TaskType.HUNT_WUMPUS:
+            return None
         # Turn towards the Wumpus
         direction = self._direction_towards(self.pos, target)
         turns = self._turn_actions(direction)
@@ -500,6 +526,12 @@ class CNPMultiAgent(LogicalMultiAgent):
         if percept.bump:
             self._task_result = "bump"
             return
+
+        # Check exploration completion
+        if task.task_type == TaskType.EXPLORE:
+            if self.pos == task.target_cell:
+                self._task_result = TaskOutcome.EXPLORED
+                return
 
         # Evaluate the shot result
         if task.task_type == TaskType.HUNT_WUMPUS:
@@ -535,20 +567,25 @@ class CNPMultiAgent(LogicalMultiAgent):
     def _close_resolved_tasks(self) -> None:
         """Close tasks resolved."""
         for task in self.tasks.values():
-            if task.status == TaskStatus.CLOSED:
-                continue
-
             target = task.target_cell
 
             if task.task_type == TaskType.EXPLORE:
                 if target in self.visited or target in self.team_visited:
                     apply_done(task, self.agent_id, TaskOutcome.EXPLORED)
+                    self._timed_out_tasks.discard(task.task_id)
             elif target in self.no_wumpus:
                 apply_done(task, self.agent_id, TaskOutcome.STALE_CLEARED)
+                self._timed_out_tasks.discard(task.task_id)
+
+            # Clear pending bids for closed tasks
+            if task.status == TaskStatus.CLOSED and self.pending_bid is task:
+                self.pending_bid = None
+                self._pending_bid_deadline = None
 
     def _handle_agent_dead(self, message: Message) -> None:
         """Release tasks and bids affected by an agent's death."""
         dead_id = message.sender_id
+        self._dead_agents.add(dead_id)
 
         if self.pending_bid is not None and self.pending_bid.manager_id == dead_id:
             self.pending_bid = None
@@ -560,6 +597,7 @@ class CNPMultiAgent(LogicalMultiAgent):
         for task in self.tasks.values():
             if task.manager_id == dead_id:
                 task.status = TaskStatus.CLOSED
+                self._timed_out_tasks.discard(task.task_id)
                 task.bids.clear()
                 task.assigned_slots.clear()
             elif task.manager_id == self.agent_id:
@@ -574,6 +612,7 @@ class CNPMultiAgent(LogicalMultiAgent):
             if step >= self._pending_bid_deadline + 1:
                 if self.pending_bid.bid_deadline_step <= self._pending_bid_deadline:
                     self.pending_bid.status = TaskStatus.CLOSED
+                    self._timed_out_tasks.add(self.pending_bid.task_id)
 
                 self.pending_bid = None
                 self._pending_bid_deadline = None
@@ -608,14 +647,14 @@ class CNPMultiAgent(LogicalMultiAgent):
         messages = self._cnp_inbox.copy()
         self._cnp_inbox.clear()
 
+        for message in messages:
+            if message.msg_type == MessageType.AGENT_DEAD:
+                self._handle_agent_dead(message)
+
         # Process task announcements
         for message in messages:
             if message.msg_type == MessageType.CFP:
                 self._handle_cfp(message)
-
-        for message in messages:
-            if message.msg_type == MessageType.AGENT_DEAD:
-                self._handle_agent_dead(message)
 
         self._deduplicate_tasks()
 
@@ -623,14 +662,23 @@ class CNPMultiAgent(LogicalMultiAgent):
         for message in messages:
             if message.msg_type == MessageType.BID:
                 self._handle_bid(message, step)
-            elif message.msg_type == MessageType.ACCEPT:
-                self._handle_accept(message, step)
             elif message.msg_type == MessageType.REJECT:
                 self._handle_reject(message)
             elif message.msg_type == MessageType.DONE:
                 self._handle_done(message)
             elif message.msg_type == MessageType.CANCEL:
                 self._handle_cancel(message)
+
+        # Process ACCEPT messages in deterministic
+        accepts = []
+        for message in messages:
+            if message.msg_type == MessageType.ACCEPT:
+                accepts.append(message)
+
+        accepts.sort(key=lambda msg: (msg.step, msg.sender_id, msg.payload["task_id"]))
+
+        for message in accepts:
+            self._handle_accept(message, step)
 
     def choose_action(self) -> Action:
         if self.team_gold_count >= self.target_gold:
