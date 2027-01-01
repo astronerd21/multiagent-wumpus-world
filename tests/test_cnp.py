@@ -24,8 +24,11 @@ from src.communication.cnp import (
     reopen_bidding,
     select_winners,
 )
-from src.communication.message_bus import MessageBus, MessageType
-from src.environment.models import AgentState
+from src.communication.message_bus import Message, MessageBus, MessageType
+from src.environment.models import Action, AgentState, Percept, Direction
+from src.agents.cnp_agent import CNPMultiAgent
+from src.agents.multi_agent import LogicalMultiAgent
+from src.environment.world import WumpusWorld
 
 
 def explore_task(manager="m1", cell=(1, 2), step=0, **kwargs):
@@ -602,6 +605,859 @@ class MessageAndBusIntegrationTests(unittest.TestCase):
 
         self.assertTrue(apply_done(task, "c", TaskOutcome.KILLED))
         self.assertEqual(task.status, TaskStatus.CLOSED)
+
+
+class CNPMultiAgentTests(unittest.TestCase):
+    def setUp(self):
+        self.agent = CNPMultiAgent(
+            agent_id="a1",
+            world_width=4,
+            world_height=4,
+            target_gold=1,
+            allow_arrow_resupply=True,
+        )
+
+    def test_announces_safe_exploration_tasks(self):
+        self.agent.perceive(Percept())
+        messages = self.agent.drain_outbox(step=0)
+        targets = set()
+
+        for message in messages:
+            if message.msg_type == MessageType.CFP:
+                self.assertEqual(message.payload["task_type"], TaskType.EXPLORE)
+                self.assertEqual(message.step, 0)
+                targets.add(message.payload["target_cell"])
+
+        self.assertEqual(targets, {(1, 0), (0, 1)})
+
+    def test_async_task_negotiation(self):
+        contractor = CNPMultiAgent(
+            agent_id="a2",
+            world_width=4,
+            world_height=4,
+            target_gold=1,
+        )
+
+        bus = MessageBus()
+        agents = {
+            "a1": AgentState(agent_id="a1"),
+            "a2": AgentState(agent_id="a2"),
+        }
+        self.agent.perceive(Percept())
+        contractor.perceive(Percept())
+
+        # CFP
+        for message in self.agent.drain_outbox(step=0):
+            bus.send(message)
+
+        self.assertEqual(bus.deliver(agents, step=0)["a2"], [])
+
+        # BID
+        contractor.receive_messages(bus.deliver(agents, step=1)["a2"])
+        for message in contractor.drain_outbox(step=1):
+            bus.send(message)
+
+        self.assertIsNotNone(contractor.pending_bid)
+        self.assertIsNone(contractor.active_task)
+
+        # ACCEPT
+        self.agent.receive_messages(bus.deliver(agents, step=2)["a1"])
+        for message in self.agent.drain_outbox(step=2):
+            bus.send(message)
+
+        # Activate the task
+        contractor.receive_messages(bus.deliver(agents, step=3)["a2"])
+        contractor.drain_outbox(step=3)
+        self.assertIsNone(contractor.pending_bid)
+        self.assertIsNotNone(contractor.active_task)
+
+    def test_only_one_pending_bid(self):
+        self.agent.perceive(Percept())
+        first = explore_task(manager="m1", cell=(1, 0), step=0)
+        second = explore_task(manager="m2", cell=(0, 1), step=0)
+        self.agent.receive_messages(
+            [
+                make_cfp_message(first, step=0),
+                make_cfp_message(second, step=0),
+            ]
+        )
+
+        messages = self.agent.drain_outbox(step=1)
+
+        bids = []
+
+        for message in messages:
+            if message.msg_type == MessageType.BID:
+                bids.append(message)
+
+        self.assertEqual(len(bids), 1)
+        self.assertIsNotNone(self.agent.pending_bid)
+        self.assertIsNone(self.agent.active_task)
+
+        messages = self.agent.drain_outbox(step=2)
+        for message in messages:
+            self.assertNotEqual(message.msg_type, MessageType.BID)
+
+    def test_multiple_accepts_keep_only_first_task(self):
+        first = explore_task(manager="m1", cell=(1, 0), step=0)
+        second = explore_task(manager="m2", cell=(0, 1), step=0)
+        self.agent.tasks[first.task_id] = first
+        self.agent.tasks[second.task_id] = second
+        self.agent.pending_bid = first
+        self.agent.receive_messages(
+            [
+                make_accept_message(first.task_id, "m1", "a1", 10, step=2),
+                make_accept_message(second.task_id, "m2", "a1", 10, step=2),
+            ]
+        )
+
+        messages = self.agent.drain_outbox(step=3)
+
+        self.assertEqual(self.agent.active_task.task_id, first.task_id)
+        self.assertIsNone(self.agent.pending_bid)
+
+        cancellations = []
+
+        for message in messages:
+            if message.msg_type == MessageType.CANCEL:
+                cancellations.append(message)
+
+        self.assertEqual(len(cancellations), 1)
+        self.assertEqual(cancellations[0].payload["task_id"], second.task_id)
+        self.assertEqual(cancellations[0].payload["reason"], "already_busy")
+
+    def test_accept_for_unbid_task_arrives_before_valid_accept(self):
+        task_a = explore_task(manager="m1", cell=(1, 0), step=0)
+        task_b = explore_task(manager="m2", cell=(0, 1), step=0)
+        self.agent.tasks[task_a.task_id] = task_a
+        self.agent.tasks[task_b.task_id] = task_b
+        self.agent.pending_bid = task_a
+
+        # B's accept arrives first, but A is processed first after sorting
+        self.agent.receive_messages(
+            [
+                make_accept_message(task_b.task_id, "m2", "a1", 10, step=2),
+                make_accept_message(task_a.task_id, "m1", "a1", 10, step=2),
+            ]
+        )
+        messages = self.agent.drain_outbox(step=3)
+
+        self.assertIs(self.agent.active_task, task_a)
+        self.assertIsNone(self.agent.pending_bid)
+
+        cancellations = [
+            message for message in messages if message.msg_type == MessageType.CANCEL
+        ]
+        self.assertEqual(len(cancellations), 1)
+        self.assertEqual(cancellations[0].recipient_id, "m2")
+        self.assertEqual(cancellations[0].payload["task_id"], task_b.task_id)
+        self.assertEqual(cancellations[0].payload["reason"], "already_busy")
+
+    def test_manager_death_releases_tasks_and_pending_bid(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+        self.agent.pending_bid = task
+        self.agent._pending_bid_deadline = task.bid_deadline_step
+
+        death = Message(
+            sender_id="m1",
+            msg_type=MessageType.AGENT_DEAD,
+            payload={"pos": (3, 3)},
+            step=0,
+        )
+
+        self.agent.receive_messages([death])
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertIsNone(self.agent.pending_bid)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+
+        targets = set()
+
+        for message in messages:
+            if message.msg_type == MessageType.CFP:
+                targets.add(message.payload["target_cell"])
+
+        self.assertIn((1, 0), targets)
+
+    def test_pending_bid_expires_without_manager_response(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+        self.agent.pending_bid = task
+        self.agent._pending_bid_deadline = task.bid_deadline_step
+
+        self.agent.drain_outbox(step=2)
+
+        self.assertIsNotNone(self.agent.pending_bid)
+
+        self.agent.drain_outbox(step=3)
+
+        self.assertIsNone(self.agent.pending_bid)
+        self.assertIsNone(self.agent._pending_bid_deadline)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+
+    def test_active_task_is_reannounced_after_manager_death(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+
+        death = Message(
+            sender_id="m1",
+            msg_type=MessageType.AGENT_DEAD,
+            payload={"pos": (3, 3)},
+            step=1,
+        )
+
+        self.agent.receive_messages([death])
+        messages = self.agent.drain_outbox(step=2)
+
+        self.assertIsNone(self.agent.active_task)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertEqual(task.assigned_slots, {})
+
+        targets = set()
+
+        for message in messages:
+            if message.msg_type == MessageType.CFP:
+                targets.add(message.payload["target_cell"])
+
+        self.assertIn((1, 0), targets)
+
+    def test_nonlethal_hit_reduces_required_slots(self):
+        self.agent.no_wumpus.add((0, 1))
+        self.agent.perceive(Percept(stench=True))
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+        self.assertEqual(self.agent.choose_action(), Action.SHOOT)
+        self.agent.perceive(Percept(stench=True, hit_wumpus=True, scream=False))
+
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertEqual(task.slots_needed, 1)
+        self.assertIsNone(self.agent.active_task)
+        self.assertNotEqual(task.status, TaskStatus.CLOSED)
+
+        done = []
+
+        for message in messages:
+            if message.msg_type == MessageType.DONE:
+                done.append(message)
+
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0].payload["outcome"], TaskOutcome.HIT_NONLETHAL)
+
+    def test_ambiguous_hit_cancels_hunting_task(self):
+        self.agent.perceive(Percept(stench=True))
+        task = hunt_task(manager="m1", cell=(2, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+        self.agent.shot_path = [(1, 0), (2, 0), (3, 0)]
+        self.agent.last_action = Action.SHOOT
+        self.agent.perceive(Percept(stench=True, hit_wumpus=True, scream=False))
+
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertIsNone(self.agent.active_task)
+        self.assertEqual(task.slots_needed, 2)
+
+        cancellations = []
+
+        for message in messages:
+            self.assertNotEqual(message.msg_type, MessageType.DONE)
+            if message.msg_type == MessageType.CANCEL:
+                cancellations.append(message)
+
+        self.assertEqual(len(cancellations), 1)
+        self.assertEqual(cancellations[0].payload["reason"], "ambiguous_hit")
+
+    def test_lethal_hit_closes_hunting_task(self):
+        self.agent.no_wumpus.add((0, 1))
+        self.agent.perceive(Percept(stench=True))
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+
+        self.assertEqual(self.agent.choose_action(), Action.SHOOT)
+
+        self.agent.perceive(Percept(stench=False, hit_wumpus=True, scream=True))
+
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertEqual(task.slots_needed, 0)
+        self.assertIsNone(self.agent.active_task)
+        self.assertIn((1, 0), self.agent.no_wumpus)
+
+        done = []
+
+        for message in messages:
+            if message.msg_type == MessageType.DONE:
+                done.append(message)
+
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0].payload["outcome"], TaskOutcome.KILLED)
+
+    def test_manager_processes_hunting_results(self):
+        task = hunt_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2", "a3")
+        self.agent.tasks[task.task_id] = task
+        self.agent.receive_messages(
+            [
+                make_done_message(
+                    task.task_id, "a2", "a1", TaskOutcome.HIT_NONLETHAL, step=1
+                )
+            ]
+        )
+        self.agent.drain_outbox(step=2)
+
+        self.assertEqual(task.slots_needed, 1)
+        self.assertNotIn("a2", task.assigned_slots)
+        self.assertEqual(task.status, TaskStatus.ACTIVE)
+
+        self.agent.receive_messages(
+            [make_done_message(task.task_id, "a3", "a1", TaskOutcome.KILLED, step=3)]
+        )
+        self.agent.drain_outbox(step=4)
+
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertEqual(task.slots_needed, 0)
+
+    def test_reserved_wumpus_blocks_fallback_shot(self):
+        self.agent.no_wumpus.add((0, 1))
+        self.agent.perceive(Percept(stench=True))
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        self.assertIsNone(self.agent._choose_shooting_action())
+
+        task.status = TaskStatus.CLOSED
+
+        self.assertEqual(self.agent._choose_shooting_action(), Action.SHOOT)
+
+    def test_bump_cancels_active_task(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+
+        self.assertEqual(self.agent.choose_action(), Action.MOVE_FORWARD)
+
+        self.agent.perceive(Percept(bump=True))
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertIsNone(self.agent.active_task)
+
+        cancellations = []
+
+        for message in messages:
+            if message.msg_type == MessageType.CANCEL:
+                cancellations.append(message)
+
+        self.assertEqual(len(cancellations), 1)
+        self.assertEqual(cancellations[0].payload["reason"], "bump")
+
+    def test_grab_has_priority_over_active_task(self):
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+        self.agent.perceive(Percept(glitter=True))
+
+        self.assertEqual(self.agent.choose_action(), Action.GRAB)
+
+    def test_escape_has_priority_when_gold_target_is_reached(self):
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+        self.agent.gold_count = self.agent.target_gold
+        self.agent.action_queue.append(Action.MOVE_FORWARD)
+
+        self.assertEqual(self.agent.choose_action(), Action.CLIMB)
+        self.assertIsNone(self.agent.active_task)
+        self.assertEqual(len(self.agent.action_queue), 0)
+
+        messages = self.agent.drain_outbox(1)
+
+        cancellations = []
+        for message in messages:
+            if message.msg_type == MessageType.CANCEL:
+                cancellations.append(message)
+
+        self.assertEqual(len(cancellations), 1)
+        self.assertEqual(cancellations[0].payload["reason"], "returning_home")
+
+    def test_bid_cost_counts_required_actions(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(0, 1), step=0)
+        self.agent.receive_messages([make_cfp_message(task, step=0)])
+        messages = self.agent.drain_outbox(step=1)
+
+        bids = []
+
+        for message in messages:
+            if message.msg_type == MessageType.BID:
+                bids.append(message)
+
+        self.assertEqual(len(bids), 1)
+        self.assertEqual(bids[0].payload["cost"], 2)
+
+    def test_agent_without_arrow_does_not_bid_on_hunt_task(self):
+        self.agent.no_wumpus.add((0, 1))
+        self.agent.perceive(Percept(stench=True))
+        self.agent.has_arrow = False
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+
+        self.agent.receive_messages([make_cfp_message(task, step=0)])
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertIsNone(self.agent.pending_bid)
+
+        for message in messages:
+            self.assertNotEqual(message.msg_type, MessageType.BID)
+
+    def test_exploration_task_sends_done(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+
+        self.assertEqual(self.agent.choose_action(), Action.MOVE_FORWARD)
+
+        self.agent.perceive(Percept())
+        self.assertEqual(self.agent._task_result, TaskOutcome.EXPLORED)
+
+        messages = self.agent.drain_outbox(step=1)
+
+        self.assertIn((1, 0), self.agent.visited)
+        self.assertIsNone(self.agent.active_task)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+
+        done = []
+
+        for message in messages:
+            if message.msg_type == MessageType.DONE:
+                done.append(message)
+
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0].payload["outcome"], TaskOutcome.EXPLORED)
+        self.assertEqual(done[0].step, 1)
+
+    def test_hunt_only_without_explore_targets(self):
+        self.agent.no_wumpus.add((0, 1))
+        self.agent.perceive(Percept(stench=True))
+        messages = self.agent.drain_outbox(0)
+
+        task_types = {
+            message.payload["task_type"]
+            for message in messages
+            if message.msg_type == MessageType.CFP
+        }
+
+        self.assertEqual(task_types, {TaskType.EXPLORE})
+
+        self.agent.team_visited.add((0, 1))
+        messages = self.agent.drain_outbox(1)
+
+        task_types = {
+            message.payload["task_type"]
+            for message in messages
+            if message.msg_type == MessageType.CFP
+        }
+
+        self.assertEqual(task_types, {TaskType.HUNT_WUMPUS})
+
+    def test_manager_rejects_losing_bid(self):
+        task = explore_task(manager="a1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        self.agent.receive_messages(
+            [
+                make_bid_message(task.task_id, "a2", "a1", 1, step=1),
+                make_bid_message(task.task_id, "a3", "a1", 2, step=1),
+            ]
+        )
+
+        messages = self.agent.drain_outbox(2)
+        accepted = []
+        rejected = []
+        for message in messages:
+            if message.msg_type == MessageType.ACCEPT:
+                accepted.append(message.recipient_id)
+            elif message.msg_type == MessageType.REJECT:
+                rejected.append(message.recipient_id)
+
+        self.assertEqual(accepted, ["a2"])
+        self.assertEqual(rejected, ["a3"])
+
+    def test_reopen_task_without_bids(self):
+        task = explore_task(manager="a1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        messages = self.agent.drain_outbox(2)
+        cfps = [message for message in messages if message.msg_type == MessageType.CFP]
+
+        self.assertEqual(len(cfps), 1)
+        self.assertEqual(cfps[0].payload["task_id"], task.task_id)
+        self.assertEqual(task.bid_deadline_step, 4)
+        self.assertEqual(task.status, TaskStatus.OPEN)
+
+    def test_reopen_partially_assigned_task(self):
+        task = hunt_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2")
+        self.agent.tasks[task.task_id] = task
+        messages = self.agent.drain_outbox(2)
+
+        cfps = [message for message in messages if message.msg_type == MessageType.CFP]
+
+        self.assertEqual(len(cfps), 1)
+        self.assertEqual(cfps[0].payload["task_id"], task.task_id)
+        self.assertEqual(task.bid_deadline_step, 4)
+        self.assertEqual(task.open_slots, 1)
+        self.assertIn("a2", task.assigned_slots)
+
+    def test_reopen_task_after_contractor_timeout(self):
+        task = explore_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2", expires_at=5)
+        self.agent.tasks[task.task_id] = task
+
+        messages = self.agent.drain_outbox(5)
+
+        cfps = [message for message in messages if message.msg_type == MessageType.CFP]
+
+        self.assertNotIn("a2", task.assigned_slots)
+        self.assertEqual(task.status, TaskStatus.OPEN)
+        self.assertEqual(len(cfps), 1)
+        self.assertEqual(cfps[0].payload["task_id"], task.task_id)
+
+    def test_reopen_task_after_nonlethal_hit(self):
+        task = hunt_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2")
+        self.agent.tasks[task.task_id] = task
+
+        self.agent.receive_messages(
+            [
+                make_done_message(
+                    task.task_id,
+                    "a2",
+                    "a1",
+                    TaskOutcome.HIT_NONLETHAL,
+                    step=1,
+                )
+            ]
+        )
+
+        messages = self.agent.drain_outbox(2)
+
+        cfps = [message for message in messages if message.msg_type == MessageType.CFP]
+
+        self.assertEqual(task.slots_needed, 1)
+        self.assertNotIn("a2", task.assigned_slots)
+        self.assertEqual(len(cfps), 1)
+        self.assertEqual(cfps[0].payload["slots_needed"], 1)
+
+    def test_hunt_task_sends_stale_cleared(self):
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+
+        self.agent.no_wumpus.add((1, 0))
+        self.agent.choose_action()
+        messages = self.agent.drain_outbox(1)
+
+        done = [message for message in messages if message.msg_type == MessageType.DONE]
+
+        self.assertEqual(len(done), 1)
+        self.assertEqual(done[0].payload["outcome"], TaskOutcome.STALE_CLEARED)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertIsNone(self.agent.active_task)
+
+    def test_no_bid_when_target_gold_collected(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+        self.agent.gold_count = self.agent.target_gold
+        self.agent._send_bid(1)
+
+        bids = [
+            message
+            for message in self.agent._cnp_outbox
+            if message.msg_type == MessageType.BID
+        ]
+
+        self.assertEqual(bids, [])
+        self.assertIsNone(self.agent.pending_bid)
+
+    def test_no_bid_when_returning_for_arrow(self):
+        self.agent.perceive(Percept())
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        self.agent.has_arrow = False
+        self.agent._returning_for_arrow = True
+        self.agent._send_bid(1)
+
+        bids = [
+            message
+            for message in self.agent._cnp_outbox
+            if message.msg_type == MessageType.BID
+        ]
+
+        self.assertEqual(bids, [])
+        self.assertIsNone(self.agent.pending_bid)
+
+    def test_no_bid_when_active_task_exists(self):
+        self.agent.perceive(Percept())
+        task_a = explore_task(manager="m1", cell=(1, 0), step=0)
+        task_b = explore_task(manager="m2", cell=(0, 1), step=0)
+
+        assign(task_a, "a1")
+
+        self.agent.tasks[task_a.task_id] = task_a
+        self.agent.tasks[task_b.task_id] = task_b
+        self.agent.active_task = task_a
+
+        self.agent._send_bid(1)
+
+        bids = [
+            message
+            for message in self.agent._cnp_outbox
+            if message.msg_type == MessageType.BID
+        ]
+
+        self.assertEqual(bids, [])
+        self.assertIsNone(self.agent.pending_bid)
+        self.assertIs(self.agent.active_task, task_a)
+
+    def test_closed_task_clears_pending_bid(self):
+        task = explore_task(manager="m1", cell=(1, 0), step=0)
+
+        self.agent.tasks[task.task_id] = task
+        self.agent.pending_bid = task
+        self.agent._pending_bid_deadline = task.bid_deadline_step
+
+        self.agent.team_visited.add((1, 0))
+        self.agent._close_resolved_tasks()
+
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertIsNone(self.agent.pending_bid)
+        self.assertIsNone(self.agent._pending_bid_deadline)
+
+    def test_duplicate_task_clears_pending_bid(self):
+        task_a = explore_task(manager="m1", cell=(1, 0), step=0)
+        task_b = explore_task(manager="m2", cell=(1, 0), step=0)
+
+        self.agent.tasks[task_a.task_id] = task_a
+        self.agent.tasks[task_b.task_id] = task_b
+        self.agent.pending_bid = task_b
+        self.agent._pending_bid_deadline = task_b.bid_deadline_step
+
+        self.agent._deduplicate_tasks()
+
+        self.assertEqual(task_a.status, TaskStatus.OPEN)
+        self.assertEqual(task_b.status, TaskStatus.CLOSED)
+        self.assertIsNone(self.agent.pending_bid)
+        self.assertIsNone(self.agent._pending_bid_deadline)
+
+    def test_dead_contractor_cannot_bid_in_same_step(self):
+        task = hunt_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2")
+        self.agent.tasks[task.task_id] = task
+
+        self.agent.receive_messages(
+            [
+                make_bid_message(task.task_id, "a2", "a1", 1, step=1),
+                Message(
+                    sender_id="a2",
+                    msg_type=MessageType.AGENT_DEAD,
+                    payload={"pos": (3, 3)},
+                    step=1,
+                ),
+            ]
+        )
+
+        messages = self.agent.drain_outbox(2)
+
+        self.assertIn("a2", self.agent._dead_agents)
+        self.assertNotIn("a2", task.assigned_slots)
+        self.assertNotIn("a2", task.bids)
+
+        for message in messages:
+            if message.msg_type == MessageType.ACCEPT:
+                self.assertNotEqual(message.recipient_id, "a2")
+
+    def test_done_killed_from_dead_contractor(self):
+        task = hunt_task(manager="a1", cell=(1, 0), step=0)
+        assign(task, "a2")
+        self.agent.tasks[task.task_id] = task
+
+        self.agent.receive_messages(
+            [
+                Message(
+                    sender_id="a2",
+                    msg_type=MessageType.AGENT_DEAD,
+                    payload={"pos": (3, 3)},
+                    step=1,
+                ),
+                make_done_message(
+                    task.task_id,
+                    "a2",
+                    "a1",
+                    TaskOutcome.KILLED,
+                    step=1,
+                ),
+            ]
+        )
+
+        self.agent.drain_outbox(2)
+
+        self.assertIn("a2", self.agent._dead_agents)
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertEqual(task.slots_needed, 0)
+
+    def test_idle_falls_back_to_logical_multi_agent(self):
+        baseline = LogicalMultiAgent(
+            agent_id="a1",
+            world_width=4,
+            world_height=4,
+            target_gold=1,
+            allow_arrow_resupply=True,
+        )
+
+        self.agent.perceive(Percept())
+        baseline.perceive(Percept())
+
+        self.assertIsNone(self.agent.active_task)
+        self.assertEqual(self.agent.choose_action(), baseline.choose_action())
+
+    def test_multi_agent_run_over_message_bus(self):
+        world = WumpusWorld(
+            width=4,
+            height=4,
+            pit_prob=0.0,
+            num_wumpuses=0,
+            num_gold=0,
+            seed=1,
+            wumpus_hp=2,
+            allow_arrow_resupply=True,
+        )
+        world.gold = {(2, 2)}
+
+        agents = {}
+
+        for agent_id, direction in (
+            ("a1", Direction.EAST),
+            ("a2", Direction.NORTH),
+        ):
+            world.register_agent(agent_id, direction=direction)
+            agents[agent_id] = CNPMultiAgent(
+                agent_id=agent_id,
+                world_width=4,
+                world_height=4,
+                target_gold=1,
+                direction=direction,
+                allow_arrow_resupply=True,
+            )
+
+        bus = MessageBus()
+        percepts = {aid: world.get_percept(aid) for aid in agents}
+
+        while not world.is_done():
+            inboxes = bus.deliver(world.agents, world.step_count)
+            actions = {}
+
+            for agent_id in inboxes:
+                agent = agents[agent_id]
+                agent.perceive(percepts[agent_id])
+                agent.receive_messages(inboxes[agent_id])
+                for message in agent.drain_outbox(world.step_count):
+                    bus.send(message)
+
+                actions[agent_id] = agent.choose_action()
+
+            percepts = world.step(actions)
+
+        self.assertLess(world.step_count, world.max_steps)
+        self.assertTrue(all(state.alive for state in world.agents.values()))
+        self.assertTrue(all(state.escaped for state in world.agents.values()))
+        self.assertEqual(sum(state.gold_count for state in world.agents.values()), 1)
+        self.assertGreater(bus.message_count, 0)
+
+    def test_late_cfp_does_not_increase_slots(self):
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        task.slots_needed = 1
+
+        late_task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        late_task.bid_deadline_step = 4
+
+        self.agent._handle_cfp(make_cfp_message(late_task, step=2))
+
+        self.assertEqual(task.slots_needed, 1)
+        self.assertEqual(task.bid_deadline_step, 4)
+
+    def test_late_cfp_does_not_reopen_closed_task(self):
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+
+        apply_done(task, "a2", TaskOutcome.KILLED)
+
+        late_task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        late_task.bid_deadline_step = 4
+
+        self.agent._handle_cfp(make_cfp_message(late_task, step=2))
+
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertEqual(task.slots_needed, 0)
+        self.assertEqual(task.bid_deadline_step, 2)
+
+    def test_timed_out_task_can_reopen(self):
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        self.agent.tasks[task.task_id] = task
+        self.agent.pending_bid = task
+        self.agent._pending_bid_deadline = task.bid_deadline_step
+
+        self.agent._expire_tasks(3)
+
+        self.assertEqual(task.status, TaskStatus.CLOSED)
+        self.assertIn(task.task_id, self.agent._timed_out_tasks)
+
+        new_task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        new_task.bid_deadline_step = 5
+
+        self.agent._handle_cfp(make_cfp_message(new_task, step=3))
+
+        self.assertEqual(task.status, TaskStatus.OPEN)
+        self.assertEqual(task.bid_deadline_step, 5)
+        self.assertNotIn(task.task_id, self.agent._timed_out_tasks)
+
+    def test_pending_task_result_is_not_overwritten(self):
+        task = hunt_task(manager="m1", cell=(1, 0), step=0)
+        assign(task, "a1")
+
+        self.agent.tasks[task.task_id] = task
+        self.agent.active_task = task
+        self.agent.has_arrow = False
+
+        for result in (TaskOutcome.HIT_NONLETHAL, "bump"):
+            self.agent._task_result = result
+
+            self.assertIsNone(self.agent._execute_task(1))
+            self.assertEqual(self.agent._task_result, result)
+            self.assertIs(self.agent.active_task, task)
 
 
 if __name__ == "__main__":
