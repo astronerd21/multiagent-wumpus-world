@@ -401,7 +401,12 @@ def make_plan_message(
     if assignment is not None:
         route = assignment.route
         if report.pos in route:
-            route = route[route.index(report.pos) :]
+            idx = (
+                len(route) - 1 - route[::-1].index(report.pos)
+                if report.has_arrow
+                else route.index(report.pos)
+            )
+            route = route[idx:]
     return Message(
         sender_id=agent_id,
         msg_type=MessageType.PLAN,
