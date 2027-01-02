@@ -4,6 +4,7 @@ import random
 from src.agents.base_agent import BaseAgent
 from src.agents.multi_agent import LogicalMultiAgent
 from src.agents.single_agent import LogicalSingleAgent
+from src.agents.cnp_agent import CNPMultiAgent
 from src.communication.message_bus import Message, MessageBus, MessageType
 from src.environment.models import Action, Direction
 from src.environment.world import WumpusWorld
@@ -29,7 +30,7 @@ MULTI_WORLD_CONFIG = {
 }
 
 VALID_VARIANTS = ("none", "comm", "cnp", "planning")
-IMPLEMENTED_VARIANTS = ("none", "comm")
+IMPLEMENTED_VARIANTS = ("none", "comm", "cnp")
 
 VARIANT_LABELS = {
     "none": "None (A)",
@@ -99,6 +100,21 @@ def _setup_world_and_agents(
                 direction=direction,
                 profile=profile,
                 allow_arrow_resupply=world.allow_arrow_resupply,
+            )
+            world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
+            agents[agent_id] = agent
+    elif variant == "cnp":
+        for agent_id, profile, direction, _, _ in MULTI_AGENT_SPECS:
+            agent = CNPMultiAgent(
+                agent_id=agent_id,
+                world_width=world.width,
+                world_height=world.height,
+                target_gold=target_gold,
+                start_pos=(0, 0),
+                direction=direction,
+                profile=profile,
+                allow_arrow_resupply=world.allow_arrow_resupply,
+                wumpus_hp=world.wumpus_hp,
             )
             world.register_agent(agent_id, start_pos=(0, 0), direction=direction)
             agents[agent_id] = agent
