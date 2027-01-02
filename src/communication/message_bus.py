@@ -1,6 +1,8 @@
+from collections import Counter
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Optional
+
 from src.environment.models import AgentState
 
 
@@ -34,10 +36,12 @@ class MessageBus:
     def __init__(self):
         self.messages: list[Message] = []
         self.message_count = 0
+        self.message_type_counts: Counter[MessageType] = Counter()
 
     def send(self, message: Message) -> None:
         self.messages.append(message)
         self.message_count += 1
+        self.message_type_counts[message.msg_type] += 1
 
     def deliver(
         self, agents: dict[str, AgentState], step: int

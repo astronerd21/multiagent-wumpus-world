@@ -1,5 +1,6 @@
 import argparse
 import random
+from collections import deque
 
 from src.agents.base_agent import BaseAgent
 from src.agents.multi_agent import LogicalMultiAgent
@@ -159,6 +160,34 @@ def _simulation_step(world, agents, bus=None):
     return percepts, actions
 
 
+def _reachable_safe_cells(world) -> set[tuple[int, int]]:
+    start = (0, 0)
+    if start in world.pits:
+        return set()
+    reachable = {start}
+    pending = deque([start])
+    while pending:
+        for neighbor in world.get_neighbors(pending.popleft()):
+            if neighbor not in world.pits and neighbor not in reachable:
+                reachable.add(neighbor)
+                pending.append(neighbor)
+    return reachable
+
+
+COORDINATION_MESSAGE_TYPES = {
+    MessageType.CFP,
+    MessageType.BID,
+    MessageType.ACCEPT,
+    MessageType.REJECT,
+    MessageType.DONE,
+    MessageType.CANCEL,
+    MessageType.PLAN,
+    MessageType.REPLAN_REQUEST,
+    MessageType.PLAN_DONE,
+    MessageType.PLAN_ABORT,
+}
+
+
 def run_episode(
     seed: int = 42,
     verbose: bool = True,
@@ -169,6 +198,17 @@ def run_episode(
         seed=seed, mode=mode, variant=variant
     )
     target_gold = len(world.gold)
+    reachable_safe_cells = _reachable_safe_cells(world)
+    solvable_no_pits = world.gold.issubset(reachable_safe_cells)
+    initial_wumpuses = len(world.wumpuses)
+    visited_cells = {state.position for state in world.agents.values()}
+    pit_deaths = 0
+    wumpus_deaths = 0
+    shots = 0
+    hits = 0
+    wumpus_kills = 0
+    move_actions = 0
+    same_step_new_cell_collisions = 0
     total_actions = 0
 
     if verbose:
@@ -177,8 +217,45 @@ def run_episode(
         print(world.render_ascii())
 
     while not world.is_done():
+        visited_before = set(visited_cells)
+        active_before = {
+            agent_id
+            for agent_id, state in world.agents.items()
+            if state.alive and not state.escaped
+        }
+        positions_before = {
+            agent_id: world.agents[agent_id].position for agent_id in active_before
+        }
+        wumpuses_before = set(world.wumpuses)
         percepts, actions = _simulation_step(world, agents, bus)
         total_actions += sum(action != Action.NO_OP for action in actions.values())
+        shots += sum(action == Action.SHOOT for action in actions.values())
+        hits += sum(
+            action == Action.SHOOT and percepts[agent_id].hit_wumpus
+            for agent_id, action in actions.items()
+        )
+        wumpus_kills += len(wumpuses_before - world.wumpuses)
+
+        entered_cells: dict[tuple[int, int], int] = {}
+        for agent_id in active_before:
+            state = world.agents[agent_id]
+            if not state.alive:
+                if state.position in world.pits:
+                    pit_deaths += 1
+                elif state.position in wumpuses_before:
+                    wumpus_deaths += 1
+            if (
+                actions.get(agent_id) == Action.MOVE_FORWARD
+                and state.position != positions_before[agent_id]
+            ):
+                move_actions += 1
+                entered_cells[state.position] = entered_cells.get(state.position, 0) + 1
+            visited_cells.add(state.position)
+        same_step_new_cell_collisions += sum(
+            1
+            for cell, count in entered_cells.items()
+            if cell not in visited_before and count >= 2
+        )
 
         if verbose:
             action_summary = ", ".join(
@@ -190,6 +267,40 @@ def run_episode(
 
     timed_out = world.step_count >= world.max_steps
     message_count = bus.message_count if bus is not None else 0
+    messages_by_type = {
+        message_type: (
+            bus.message_type_counts.get(message_type, 0) if bus is not None else 0
+        )
+        for message_type in MessageType
+    }
+    belief_messages = sum(
+        count
+        for message_type, count in messages_by_type.items()
+        if message_type not in COORDINATION_MESSAGE_TYPES | {MessageType.AGENT_DEAD}
+    )
+    coord_messages = sum(
+        messages_by_type[message_type]
+        for message_type in COORDINATION_MESSAGE_TYPES
+    )
+    agent_dead_messages = messages_by_type[MessageType.AGENT_DEAD]
+    message_metrics = {
+        "message_count": message_count,
+        "messages_by_type": messages_by_type,
+        "belief_messages": belief_messages,
+        "coord_messages": coord_messages,
+        "agent_dead_messages": agent_dead_messages,
+        "reachable_safe_cells": len(reachable_safe_cells),
+        "solvable_no_pits": solvable_no_pits,
+        "initial_wumpuses": initial_wumpuses,
+        "pit_deaths": pit_deaths,
+        "wumpus_deaths": wumpus_deaths,
+        "shots": shots,
+        "hits": hits,
+        "wumpus_kills": wumpus_kills,
+        "unique_visited": len(visited_cells),
+        "move_actions": move_actions,
+        "same_step_new_cell_collisions": same_step_new_cell_collisions,
+    }
 
     if mode == "single":
         state = world.agents["agent_1"]
@@ -215,7 +326,7 @@ def run_episode(
             "total_actions": total_actions,
             "dead_agents": dead_agents,
             "timed_out_agents": timed_out_agents,
-            "message_count": message_count,
+            **message_metrics,
         }
 
     states = list(world.agents.values())
@@ -250,7 +361,7 @@ def run_episode(
         "total_actions": total_actions,
         "dead_agents": dead_agents,
         "timed_out_agents": timed_out_agents,
-        "message_count": message_count,
+        **message_metrics,
     }
 
 
@@ -301,6 +412,9 @@ def format_benchmark(
     ep_with_death = sum(1 for r in results if r["dead_agents"] > 0)
     total_timed_out = sum(r["timed_out_agents"] for r in results)
     total_msgs = sum(r["message_count"] for r in results)
+    total_solvable = sum(r["solvable_no_pits"] for r in results)
+    total_belief = sum(r["belief_messages"] for r in results)
+    total_coord = sum(r["coord_messages"] for r in results)
     total_survived = total_runs - total_dead
 
     def pct(num: int, den: int) -> str:
@@ -329,6 +443,26 @@ def format_benchmark(
         ),
         ("Total Messages", str(total_msgs), None),
         ("Avg Messages/Ep", f"{total_msgs / episodes:.2f}", None),
+        (
+            "Win / Solvable",
+            f"{outcomes['Full Wins']}/{total_solvable}",
+            pct(outcomes["Full Wins"], total_solvable),
+        ),
+        (
+            "Belief Msgs/Ep",
+            f"{total_belief / episodes:.2f}",
+            pct(total_belief, total_msgs),
+        ),
+        (
+            "Coord Msgs/Ep",
+            f"{total_coord / episodes:.2f}",
+            pct(total_coord, total_msgs),
+        ),
+        (
+            "Msgs/Action",
+            f"{total_msgs / total_actions:.2f}" if total_actions else "0.00",
+            None,
+        ),
     ]
 
     val_w = max(len(val) for _, val, p in rows if p is not None)

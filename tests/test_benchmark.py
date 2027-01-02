@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import main
 from src.environment.models import Action, Direction
-from src.communication.message_bus import MessageType
+from src.communication.message_bus import Message, MessageBus, MessageType
 
 
 def episode(**changes):
@@ -22,6 +22,21 @@ def episode(**changes):
         "score": 0,
         "num_agents": 1,
         "message_count": 0,
+        "solvable_no_pits": True,
+        "reachable_safe_cells": 1,
+        "initial_wumpuses": 0,
+        "pit_deaths": 0,
+        "wumpus_deaths": 0,
+        "shots": 0,
+        "hits": 0,
+        "wumpus_kills": 0,
+        "unique_visited": 1,
+        "move_actions": 0,
+        "same_step_new_cell_collisions": 0,
+        "belief_messages": 0,
+        "coord_messages": 0,
+        "agent_dead_messages": 0,
+        "messages_by_type": {message_type: 0 for message_type in MessageType},
     }
     result.update(changes)
     result.setdefault("gold_collected", result["gold_count"])
@@ -106,6 +121,20 @@ class BenchmarkTests(unittest.TestCase):
         report = self.report([episode(gold_count=2, score=1950, steps=12)])
         metric_lines = report.splitlines()[1:]
         self.assertEqual(len({len(line) for line in metric_lines}), 1)
+
+    def test_new_report_metrics_and_zero_denominators(self):
+        result = episode(
+            gold_count=2,
+            total_actions=0,
+            solvable_no_pits=False,
+            message_count=0,
+        )
+        report = self.report([result])
+        self.assertRegex(report, r"(?m)^  Win / Solvable:\s+1/0\s+\(0\.0%\)$")
+        self.assertRegex(report, r"(?m)^  Belief Msgs/Ep:\s+0\.00\s+\(0\.0%\)$")
+        self.assertRegex(report, r"(?m)^  Coord Msgs/Ep:\s+0\.00\s+\(0\.0%\)$")
+        self.assertRegex(report, r"(?m)^  Msgs/Action:\s+0\.00$")
+        self.assertEqual(len({len(line) for line in report.splitlines()[1:]}), 1)
 
     def test_gold_count_exceeds_target_is_rejected(self):
         invalid_result = episode(gold_count=3, target_gold=2)
@@ -373,6 +402,225 @@ class CommunicationIntegrationTests(unittest.TestCase):
         self.assertEqual([world for world, _ in steps], [created[i][0] for i in (1, 2, 3)])
 
 
+class EpisodeMetricTests(unittest.TestCase):
+    class StubAgent:
+        def __init__(self, agent_id, actions):
+            self.agent_id = agent_id
+            self.actions = list(actions)
+
+        def perceive(self, _percept):
+            pass
+
+        def receive_messages(self, _messages):
+            pass
+
+        def drain_outbox(self, step):
+            return []
+
+        def choose_action(self):
+            return self.actions.pop(0) if self.actions else Action.NO_OP
+
+    def run_stub_episode(self, world, action_sequences, bus=None, stop_after_steps=None):
+        agents = {
+            agent_id: self.StubAgent(agent_id, actions)
+            for agent_id, actions in action_sequences.items()
+        }
+        percepts = {
+            agent_id: world.get_percept(agent_id) for agent_id in agents
+        }
+        with patch.object(
+            main,
+            "_initialize_simulation",
+            return_value=(world, agents, percepts, bus),
+        ):
+            if stop_after_steps is None:
+                return main.run_episode(
+                    seed=10,
+                    verbose=False,
+                    mode="multi" if len(agents) > 1 else "single",
+                    variant="comm" if bus is not None else "none",
+                )
+            with patch.object(
+                world, "is_done", side_effect=lambda: world.step_count >= stop_after_steps
+            ):
+                return main.run_episode(
+                    seed=10,
+                    verbose=False,
+                    mode="multi" if len(agents) > 1 else "single",
+                    variant="comm" if bus is not None else "none",
+                )
+
+    def make_world(self, width=3, height=2, wumpus_hp=1):
+        return main.WumpusWorld(
+            width=width,
+            height=height,
+            pit_prob=0,
+            num_wumpuses=0,
+            num_gold=0,
+            seed=1,
+            wumpus_hp=wumpus_hp,
+        )
+
+    def test_pit_only_solvability_and_wumpus_does_not_block_reachability(self):
+        solvable = self.make_world()
+        solvable.gold = {(2, 1)}
+        solvable.register_agent("agent_1")
+        result = self.run_stub_episode(solvable, {"agent_1": [Action.CLIMB]})
+        self.assertEqual(result["reachable_safe_cells"], 6)
+        self.assertTrue(result["solvable_no_pits"])
+
+        cut_off = self.make_world()
+        cut_off.pits = {(1, 0), (1, 1)}
+        cut_off.gold = {(2, 1)}
+        cut_off.register_agent("agent_1")
+        result = self.run_stub_episode(cut_off, {"agent_1": [Action.CLIMB]})
+        self.assertEqual(result["reachable_safe_cells"], 2)
+        self.assertFalse(result["solvable_no_pits"])
+
+        wumpus_blocked = self.make_world()
+        wumpus_blocked.wumpuses = {(1, 0)}
+        wumpus_blocked.gold = {(2, 0)}
+        wumpus_blocked.register_agent("agent_1")
+        result = self.run_stub_episode(
+            wumpus_blocked, {"agent_1": [Action.CLIMB]}
+        )
+        self.assertEqual(result["reachable_safe_cells"], 6)
+        self.assertTrue(result["solvable_no_pits"])
+        self.assertEqual(result["initial_wumpuses"], 1)
+
+    def test_pit_and_living_wumpus_deaths_are_separated(self):
+        world = self.make_world()
+        world.pits = {(1, 0)}
+        world.wumpuses = {(0, 1)}
+        world._wumpus_health = {(0, 1): world.wumpus_hp}
+        world.register_agent("pit", direction=Direction.EAST)
+        world.register_agent("wumpus", direction=Direction.NORTH)
+
+        result = self.run_stub_episode(
+            world,
+            {
+                "pit": [Action.MOVE_FORWARD],
+                "wumpus": [Action.MOVE_FORWARD],
+            },
+        )
+        self.assertEqual(result["pit_deaths"], 1)
+        self.assertEqual(result["wumpus_deaths"], 1)
+
+    def test_shots_hits_and_kills_count_a_shared_scream_once(self):
+        world = self.make_world(width=2, height=1, wumpus_hp=2)
+        world.wumpuses = {(1, 0)}
+        world._wumpus_health = {(1, 0): 2}
+        world.register_agent("a", direction=Direction.EAST)
+        world.register_agent("b", direction=Direction.EAST)
+
+        result = self.run_stub_episode(
+            world,
+            {
+                "a": [Action.SHOOT, Action.CLIMB],
+                "b": [Action.SHOOT, Action.CLIMB],
+            },
+        )
+        self.assertEqual(result["initial_wumpuses"], 1)
+        self.assertEqual(result["shots"], 2)
+        self.assertEqual(result["hits"], 2)
+        self.assertEqual(result["wumpus_kills"], 1)
+
+    def test_message_categories_keep_agent_death_separate_and_none_is_zero(self):
+        bus = MessageBus()
+        for message_type in (
+            MessageType.CELL_PERCEPT,
+            MessageType.SHOT_RESULT,
+            MessageType.CFP,
+            MessageType.PLAN,
+            MessageType.AGENT_DEAD,
+        ):
+            bus.send(
+                Message(
+                    sender_id="agent_1",
+                    msg_type=message_type,
+                    payload={},
+                    step=-1,
+                )
+            )
+        world = self.make_world(width=1, height=1)
+        world.register_agent("agent_1")
+        result = self.run_stub_episode(world, {"agent_1": [Action.CLIMB]}, bus)
+        self.assertEqual(result["message_count"], 5)
+        self.assertEqual(result["belief_messages"], 2)
+        self.assertEqual(result["coord_messages"], 2)
+        self.assertEqual(result["agent_dead_messages"], 1)
+        self.assertEqual(result["messages_by_type"][MessageType.SHOT_RESULT], 1)
+        self.assertEqual(result["messages_by_type"][MessageType.PLAN], 1)
+        self.assertEqual(
+            result["belief_messages"]
+            + result["coord_messages"]
+            + result["agent_dead_messages"],
+            result["message_count"],
+        )
+
+        none_world = self.make_world(width=1, height=1)
+        none_world.register_agent("agent_1")
+        none_result = self.run_stub_episode(
+            none_world, {"agent_1": [Action.CLIMB]}
+        )
+        self.assertEqual(none_result["message_count"], 0)
+        self.assertEqual(none_result["belief_messages"], 0)
+        self.assertEqual(none_result["coord_messages"], 0)
+        self.assertEqual(none_result["agent_dead_messages"], 0)
+        self.assertTrue(all(count == 0 for count in none_result["messages_by_type"].values()))
+
+    def test_unique_cells_moves_and_same_step_collisions(self):
+        world = self.make_world(width=2, height=1)
+        world.register_agent("a", direction=Direction.EAST)
+        world.register_agent("b", direction=Direction.EAST)
+        result = self.run_stub_episode(
+            world,
+            {"a": [Action.MOVE_FORWARD], "b": [Action.MOVE_FORWARD]},
+            stop_after_steps=1,
+        )
+        self.assertEqual(result["unique_visited"], 2)
+        self.assertEqual(result["move_actions"], 2)
+        self.assertEqual(result["same_step_new_cell_collisions"], 1)
+
+        bump_world = self.make_world(width=1, height=1)
+        bump_world.register_agent("agent_1", direction=Direction.EAST)
+        bumped = self.run_stub_episode(
+            bump_world,
+            {"agent_1": [Action.MOVE_FORWARD]},
+            stop_after_steps=1,
+        )
+        self.assertEqual(bumped["move_actions"], 0)
+        self.assertEqual(bumped["unique_visited"], 1)
+
+        revisited_world = self.make_world(width=2, height=2)
+        revisited_world.register_agent("a", direction=Direction.EAST)
+        revisited_world.register_agent("b", direction=Direction.NORTH)
+        positions_by_step = (
+            {"a": (1, 0), "b": (0, 1)},
+            {"a": (0, 0), "b": (0, 0)},
+        )
+
+        def move_to_previous_cells(world, agents, _bus):
+            step_positions = positions_by_step[world.step_count]
+            world.step_count += 1
+            for agent_id, position in step_positions.items():
+                world.agents[agent_id].position = position
+            actions = {agent_id: Action.MOVE_FORWARD for agent_id in agents}
+            percepts = {
+                agent_id: world.get_percept(agent_id) for agent_id in agents
+            }
+            return percepts, actions
+
+        with patch.object(main, "_simulation_step", side_effect=move_to_previous_cells):
+            revisited = self.run_stub_episode(
+                revisited_world,
+                {"a": [Action.MOVE_FORWARD], "b": [Action.MOVE_FORWARD]},
+                stop_after_steps=2,
+            )
+        self.assertEqual(revisited["unique_visited"], 3)
+        self.assertEqual(revisited["same_step_new_cell_collisions"], 0)
+
+
 class MultiAgentBenchmarkTests(unittest.TestCase):
     def test_multi_mode_outcomes_and_aggregation(self):
         results = [
@@ -418,6 +666,8 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
                 dead_agents=1,
                 timed_out_agents=2,
                 message_count=6,
+                belief_messages=4,
+                coord_messages=2,
             ),
             episode(
                 num_agents=4,
@@ -434,6 +684,8 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
                 dead_agents=4,
                 timed_out_agents=0,
                 message_count=4,
+                belief_messages=1,
+                coord_messages=3,
             ),
         ]
         with patch.object(main, "run_episode", side_effect=results):
@@ -460,6 +712,10 @@ class MultiAgentBenchmarkTests(unittest.TestCase):
         self.assertRegex(report, r"(?m)^  Timed-Out Agents:\s+2/8\s+\(25\.0%\)")
         self.assertRegex(report, r"(?m)^  Total Messages:\s+10$")
         self.assertRegex(report, r"(?m)^  Avg Messages/Ep:\s+5\.00$")
+        self.assertRegex(report, r"(?m)^  Win / Solvable:\s+0/2\s+\(0\.0%\)")
+        self.assertRegex(report, r"(?m)^  Belief Msgs/Ep:\s+2\.50\s+\(50\.0%\)")
+        self.assertRegex(report, r"(?m)^  Coord Msgs/Ep:\s+2\.50\s+\(50\.0%\)")
+        self.assertRegex(report, r"(?m)^  Msgs/Action:\s+0\.20$")
 
     def test_multi_episode_runs_four_distinct_agents(self):
         res = main.run_episode(seed=42, verbose=False, mode="multi", variant="none")
