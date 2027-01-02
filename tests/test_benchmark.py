@@ -180,15 +180,19 @@ class BenchmarkTests(unittest.TestCase):
                         seed=42, verbose=False, mode="single", variant=variant
                     )
 
-        for variant in ("cnp", "planning"):
+        for variant in ("planning",):
             with self.subTest(mode="multi", variant=variant):
                 with self.assertRaises(NotImplementedError):
                     main.run_episode(
                         seed=42, verbose=False, mode="multi", variant=variant
                     )
 
-        result = main.run_episode(seed=42, verbose=False, mode="multi", variant="comm")
-        self.assertEqual(result["variant"], "comm")
+        for variant in ("comm", "cnp"):
+            with self.subTest(implemented=variant):
+                result = main.run_episode(
+                    seed=42, verbose=False, mode="multi", variant=variant
+                )
+                self.assertEqual(result["variant"], variant)
 
     def test_total_actions_excludes_noop(self):
         class StubNoOpAgent:
@@ -224,18 +228,25 @@ class BenchmarkTests(unittest.TestCase):
         self.assertNotEqual(proc_unknown.returncode, 0)
         self.assertIn("invalid choice", proc_unknown.stderr)
 
-        proc_comm = self._run_cli("--benchmark", "1", "--mode", "multi", "--variant", "comm")
-        self.assertEqual(proc_comm.returncode, 0, proc_comm.stderr)
-        for variant in ("cnp", "planning"):
-            proc = self._run_cli("--mode", "multi", "--variant", variant)
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("not implemented yet", proc.stderr)
+        for variant in ("comm", "cnp"):
+            proc_ok = self._run_cli(
+                "--benchmark", "1", "--mode", "multi", "--variant", variant
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+        proc = self._run_cli("--mode", "multi", "--variant", "planning")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("not implemented yet", proc.stderr)
 
 
 class CommunicationIntegrationTests(unittest.TestCase):
     CONFIG = {
-        "width": 3, "height": 2, "pit_prob": 0, "num_wumpuses": 0,
-        "num_gold": 1, "wumpus_hp": 2, "allow_arrow_resupply": True,
+        "width": 3,
+        "height": 2,
+        "pit_prob": 0,
+        "num_wumpuses": 0,
+        "num_gold": 1,
+        "wumpus_hp": 2,
+        "allow_arrow_resupply": True,
     }
     SPECS = [
         ("a", Direction.EAST, Direction.EAST, "1", "blue"),
@@ -244,8 +255,9 @@ class CommunicationIntegrationTests(unittest.TestCase):
     ]
 
     def initialize(self):
-        with patch.object(main, "MULTI_WORLD_CONFIG", self.CONFIG), \
-             patch.object(main, "MULTI_AGENT_SPECS", self.SPECS):
+        with patch.object(main, "MULTI_WORLD_CONFIG", self.CONFIG), patch.object(
+            main, "MULTI_AGENT_SPECS", self.SPECS
+        ):
             return main._initialize_simulation(42, "multi", "comm")
 
     def test_real_episodes_and_message_counts(self):
@@ -254,14 +266,24 @@ class CommunicationIntegrationTests(unittest.TestCase):
         self.assertLessEqual(comm["steps"], comm["max_steps"])
         for mode in ("single", "multi"):
             with self.subTest(mode=mode):
-                result = main.run_episode(seed=42, verbose=False, mode=mode, variant="none")
+                result = main.run_episode(
+                    seed=42, verbose=False, mode=mode, variant="none"
+                )
                 self.assertEqual(result["message_count"], 0)
+
+    def test_cnp_episode_and_message_count(self):
+        cnp = main.run_episode(seed=42, verbose=False, mode="multi", variant="cnp")
+        self.assertEqual(cnp["variant"], "cnp")
+        self.assertGreater(cnp["message_count"], 0)
+        self.assertLessEqual(cnp["steps"], cnp["max_steps"])
 
     def test_initial_and_post_step_messages_arrive_next_step(self):
         world, agents, _, bus = self.initialize()
         self.assertEqual(bus.message_count, 3)
         self.assertTrue(all(not agent.team_visited for agent in agents.values()))
-        with patch.object(agents["a"], "receive_messages", wraps=agents["a"].receive_messages) as received:
+        with patch.object(
+            agents["a"], "receive_messages", wraps=agents["a"].receive_messages
+        ) as received:
             main._simulation_step(world, agents, bus)
             first = received.call_args.args[0]
             self.assertTrue(first)
@@ -276,9 +298,13 @@ class CommunicationIntegrationTests(unittest.TestCase):
     def test_death_broadcast_once_with_final_position_and_next_step_timestamp(self):
         world, agents, _, bus = self.initialize()
         world.pits = {(1, 0)}
-        with patch.object(agents["a"], "choose_action", return_value=Action.MOVE_FORWARD), \
-             patch.object(agents["b"], "choose_action", return_value=Action.MOVE_FORWARD), \
-             patch.object(agents["c"], "choose_action", return_value=Action.NO_OP):
+        with patch.object(
+            agents["a"], "choose_action", return_value=Action.MOVE_FORWARD
+        ), patch.object(
+            agents["b"], "choose_action", return_value=Action.MOVE_FORWARD
+        ), patch.object(
+            agents["c"], "choose_action", return_value=Action.NO_OP
+        ):
             world.agents["b"].direction = Direction.EAST
             main._simulation_step(world, agents, bus)
             deaths = [m for m in bus.messages if m.msg_type == MessageType.AGENT_DEAD]
@@ -287,15 +313,30 @@ class CommunicationIntegrationTests(unittest.TestCase):
             self.assertTrue(all(m.payload == {"pos": (1, 0)} for m in deaths))
             self.assertTrue(all(m.step == world.step_count - 1 for m in deaths))
             # deliver() with the same timestamp must retain the messages.
-            self.assertFalse(any(m.msg_type == MessageType.AGENT_DEAD
-                                 for m in bus.deliver(world.agents, step=0)["c"]))
-            with patch.object(agents["c"], "receive_messages", wraps=agents["c"].receive_messages) as received:
+            self.assertFalse(
+                any(
+                    m.msg_type == MessageType.AGENT_DEAD
+                    for m in bus.deliver(world.agents, step=0)["c"]
+                )
+            )
+            with patch.object(
+                agents["c"], "receive_messages", wraps=agents["c"].receive_messages
+            ) as received:
                 main._simulation_step(world, agents, bus)
                 delivered = received.call_args.args[0]
-                self.assertEqual(sum(m.msg_type == MessageType.AGENT_DEAD for m in delivered), 2)
+                self.assertEqual(
+                    sum(m.msg_type == MessageType.AGENT_DEAD for m in delivered), 2
+                )
                 main._simulation_step(world, agents, bus)
-                self.assertFalse(any(m.msg_type == MessageType.AGENT_DEAD for m in received.call_args.args[0]))
-            self.assertFalse(any(m.msg_type == MessageType.AGENT_DEAD for m in bus.messages))
+                self.assertFalse(
+                    any(
+                        m.msg_type == MessageType.AGENT_DEAD
+                        for m in received.call_args.args[0]
+                    )
+                )
+            self.assertFalse(
+                any(m.msg_type == MessageType.AGENT_DEAD for m in bus.messages)
+            )
 
     def test_fresh_bus_per_simulation_and_absent_for_none(self):
         world, agents, _, first = self.initialize()
@@ -321,9 +362,13 @@ class CommunicationIntegrationTests(unittest.TestCase):
             world, agents, _, bus = self.initialize()
             self.assertEqual(sorted(calls), ["a", "b", "c"])
             calls.clear()
-            with patch.object(agents["a"], "choose_action", return_value=Action.NO_OP), \
-                 patch.object(agents["b"], "choose_action", return_value=Action.NO_OP), \
-                 patch.object(agents["c"], "choose_action", return_value=Action.NO_OP):
+            with patch.object(
+                agents["a"], "choose_action", return_value=Action.NO_OP
+            ), patch.object(
+                agents["b"], "choose_action", return_value=Action.NO_OP
+            ), patch.object(
+                agents["c"], "choose_action", return_value=Action.NO_OP
+            ):
                 main._simulation_step(world, agents, bus)
                 self.assertEqual(sorted(calls), ["a", "b", "c"])
 
@@ -360,9 +405,13 @@ class CommunicationIntegrationTests(unittest.TestCase):
         fake_ctk.CTk = FakeRoot
         fake_app = types.ModuleType("src.gui.app")
         fake_app.WumpusWorldApp = app
-        with patch.dict(sys.modules, {"customtkinter": fake_ctk, "src.gui.app": fake_app}), \
-             patch.object(main, "_initialize_simulation", side_effect=initialize), \
-             patch.object(main, "_simulation_step", side_effect=step):
+        with patch.dict(
+            sys.modules, {"customtkinter": fake_ctk, "src.gui.app": fake_app}
+        ), patch.object(
+            main, "_initialize_simulation", side_effect=initialize
+        ), patch.object(
+            main, "_simulation_step", side_effect=step
+        ):
             main.start_gui(seed=42, initial_variant="comm")
         buses = [entry[3] for entry in created]
         self.assertIsNone(buses[0])  # initial single-agent simulation
@@ -370,7 +419,9 @@ class CommunicationIntegrationTests(unittest.TestCase):
         self.assertEqual(len({id(buses[i]) for i in (1, 2, 4)}), 3)
         self.assertIsNone(buses[3])
         self.assertEqual([bus for _, bus in steps], [buses[1], buses[2], None])
-        self.assertEqual([world for world, _ in steps], [created[i][0] for i in (1, 2, 3)])
+        self.assertEqual(
+            [world for world, _ in steps], [created[i][0] for i in (1, 2, 3)]
+        )
 
 
 class MultiAgentBenchmarkTests(unittest.TestCase):

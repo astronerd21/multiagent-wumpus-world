@@ -1460,5 +1460,118 @@ class CNPMultiAgentTests(unittest.TestCase):
             self.assertIs(self.agent.active_task, task)
 
 
+class CNPIntegrationTests(unittest.TestCase):
+    """End-to-end integration tests for Variant C under MULTI_WORLD_CONFIG."""
+
+    def test_two_hp_wumpus_coordination_under_multi_config(self):
+        import main
+
+        world, agents, _, bus = main._initialize_simulation(0, "multi", "cnp")
+        self.assertEqual(world.wumpus_hp, 2)
+        self.assertTrue(world.allow_arrow_resupply)
+        self.assertEqual(len(agents), 4)
+        self.assertTrue(all(isinstance(a, CNPMultiAgent) for a in agents.values()))
+
+        # Deterministic setup: single 2-HP Wumpus at (1, 1) surrounded by safe cells.
+        world.pits = set()
+        world.wumpuses = {(1, 1)}
+        world._wumpus_health = {(1, 1): 2}
+        world.gold = {(3, 3)}
+        for agent in agents.values():
+            agent.wumpus_hp = 2
+            agent.target_gold = 1
+            agent.safe.update({(0, 0), (1, 0), (0, 1), (2, 0), (0, 2)})
+            agent.no_pit.update({(x, y) for x in range(4) for y in range(4)})
+            agent.no_wumpus.update({(0, 0), (1, 0), (0, 1), (2, 0), (0, 2)})
+            agent.stench_positions.update({(1, 0), (0, 1)})
+            agent.team_visited.update({(0, 0), (1, 0), (0, 1), (2, 0), (0, 2)})
+
+        observed_outcomes = []
+        observed_types = set()
+        while not world.is_done() and world.step_count < 80:
+            _, _ = main._simulation_step(world, agents, bus)
+            for msg in bus.messages:
+                observed_types.add(msg.msg_type)
+                if msg.msg_type == MessageType.DONE:
+                    observed_outcomes.append(msg.payload["outcome"])
+
+        self.assertIn(MessageType.CFP, observed_types)
+        self.assertGreater(bus.message_count, 0)
+        self.assertNotIn((1, 1), world.wumpuses)
+        self.assertTrue(
+            TaskOutcome.KILLED in observed_outcomes
+            or TaskOutcome.HIT_NONLETHAL in observed_outcomes
+        )
+
+    def test_contractor_death_and_timeout_recovery(self):
+        import main
+
+        world, agents, _, bus = main._initialize_simulation(0, "multi", "cnp")
+        manager = agents["agent_1"]
+        task = create_task("agent_1", TaskType.EXPLORE, (2, 0), created_step=0)
+        task.assigned_slots["agent_2"] = world.step_count + 1
+        task.sync_status()
+        manager.tasks[task.task_id] = task
+
+        # Simulate contractor death on agent_2
+        world.agents["agent_2"].alive = False
+        world.agents["agent_2"].position = (1, 0)
+        bus.send(
+            Message(
+                sender_id="agent_2",
+                msg_type=MessageType.AGENT_DEAD,
+                payload={"pos": (1, 0)},
+                step=world.step_count,
+            )
+        )
+        main._simulation_step(world, agents, bus)
+        self.assertIn("agent_2", manager._dead_agents)
+        self.assertNotIn("agent_2", task.assigned_slots)
+        self.assertEqual(task.status, TaskStatus.OPEN)
+
+        # Simulate contractor timeout on agent_3
+        timeout_task = create_task("agent_1", TaskType.EXPLORE, (3, 0), created_step=0)
+        timeout_task.assigned_slots["agent_3"] = world.step_count + 1
+        timeout_task.sync_status()
+        manager.tasks[timeout_task.task_id] = timeout_task
+
+        main._simulation_step(world, agents, bus)
+        self.assertNotIn("agent_3", timeout_task.assigned_slots)
+        self.assertEqual(timeout_task.status, TaskStatus.OPEN)
+
+    def test_determinism_same_seed_produces_identical_result(self):
+        import main
+
+        first = main.run_episode(seed=42, verbose=False, mode="multi", variant="cnp")
+        second = main.run_episode(seed=42, verbose=False, mode="multi", variant="cnp")
+        self.assertEqual(first, second)
+        self.assertGreater(first["message_count"], 0)
+
+    def test_forty_seeds_termination_and_safety_invariants(self):
+        import main
+
+        for seed in range(40):
+            with self.subTest(seed=seed):
+                res = main.run_episode(
+                    seed=seed, verbose=False, mode="multi", variant="cnp"
+                )
+                self.assertEqual(res["mode"], "multi")
+                self.assertEqual(res["variant"], "cnp")
+                self.assertEqual(res["num_agents"], 4)
+                self.assertLessEqual(res["steps"], res["max_steps"])
+                self.assertGreater(res["message_count"], 0)
+                self.assertGreaterEqual(res["gold_returned"], 0)
+                self.assertGreaterEqual(res["gold_collected"], res["gold_returned"])
+                self.assertLessEqual(res["gold_collected"], res["target_gold"])
+                self.assertTrue(0 <= res["dead_agents"] <= 4)
+                self.assertTrue(0 <= res["timed_out_agents"] <= 4 - res["dead_agents"])
+                self.assertEqual(res["alive"], not res["all_dead"])
+                self.assertTrue(
+                    res["escaped"]
+                    or res["all_dead"]
+                    or res["steps"] >= res["max_steps"]
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
