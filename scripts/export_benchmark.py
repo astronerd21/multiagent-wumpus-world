@@ -40,6 +40,21 @@ EPISODE_FIELDS = (
     "dead_agents",
     "timed_out_agents",
     "message_count",
+    "reachable_safe_cells",
+    "solvable_no_pits",
+    "initial_wumpuses",
+    "pit_deaths",
+    "wumpus_deaths",
+    "shots",
+    "hits",
+    "wumpus_kills",
+    "unique_visited",
+    "move_actions",
+    "same_step_new_cell_collisions",
+    "belief_messages",
+    "coord_messages",
+    "agent_dead_messages",
+    *(f"message_type_{message_type.name.lower()}" for message_type in main.MessageType),
 )
 SUMMARY_FIELDS = (
     "mode",
@@ -139,10 +154,20 @@ def export_benchmarks(
         for r in results:
             outcome = classify_outcome(r)
             counts[OUTCOME_COLS[outcome]] += 1
-            ep_rows.append(
-                {k: r[k] for k in EPISODE_FIELDS if k != "outcome"}
-                | {"outcome": outcome}
+            row = {
+                k: r[k]
+                for k in EPISODE_FIELDS
+                if k != "outcome" and not k.startswith("message_type_")
+            }
+            row.update(
+                {
+                    f"message_type_{message_type.name.lower()}": r[
+                        "messages_by_type"
+                    ][message_type]
+                    for message_type in main.MessageType
+                }
             )
+            ep_rows.append(row | {"outcome": outcome})
         pending_episode_csvs.append((out_dir / f"{mode}_{variant}.csv", ep_rows))
 
         cfg = main.SINGLE_WORLD_CONFIG if mode == "single" else main.MULTI_WORLD_CONFIG

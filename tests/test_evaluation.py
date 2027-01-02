@@ -32,6 +32,21 @@ def make_ep(seed: int, mode: str, **changes) -> dict:
         "dead_agents": 0,
         "timed_out_agents": 0,
         "message_count": 0,
+        "reachable_safe_cells": 10,
+        "solvable_no_pits": True,
+        "initial_wumpuses": 1,
+        "pit_deaths": 0,
+        "wumpus_deaths": 0,
+        "shots": 0,
+        "hits": 0,
+        "wumpus_kills": 0,
+        "unique_visited": 1,
+        "move_actions": 0,
+        "same_step_new_cell_collisions": 0,
+        "belief_messages": 0,
+        "coord_messages": 0,
+        "agent_dead_messages": 0,
+        "messages_by_type": {message_type: 0 for message_type in main.MessageType},
     }
     ep.update(changes)
     return ep
@@ -44,6 +59,150 @@ class EvaluationTests(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
         return path
+
+    def test_derived_metrics_pair_wins_and_report_solvable_seed_sets(self):
+        def ep(seed, outcome, steps, score, **changes):
+            result = {
+                col: 0
+                for col in plot_results.EXTENDED_EPISODE_COLS
+                if col not in ("seed", "outcome", "solvable_no_pits")
+            }
+            result.update(
+                seed=seed,
+                outcome=outcome,
+                solvable_no_pits=True,
+                steps=steps,
+                score=score,
+            )
+            result.update(changes)
+            return result
+
+        rows = [
+            {"mode": "multi", "variant": "none"},
+            {"mode": "multi", "variant": "comm"},
+        ]
+        runs = [
+            [
+                ep(
+                    1,
+                    "Full Wins",
+                    10,
+                    5,
+                    shots=4,
+                    hits=2,
+                    wumpus_kills=2,
+                    initial_wumpuses=2,
+                    unique_visited=3,
+                    reachable_safe_cells=5,
+                    move_actions=4,
+                    same_step_new_cell_collisions=1,
+                    belief_messages=2,
+                    coord_messages=1,
+                    message_type_cfp=1,
+                ),
+                ep(2, "Full Wins", 20, 15),
+                ep(3, "Safe Retreats", 30, 25),
+            ],
+            [
+                ep(1, "Full Wins", 12, 7),
+                ep(2, "Safe Retreats", 25, 17),
+                ep(3, "Full Wins", 35, 27),
+            ],
+        ]
+        none_metrics, comm_metrics = plot_results._derive_episode_metrics(rows, runs)
+        self.assertEqual(none_metrics["full_win_steps_mean"], 15)
+        self.assertEqual(none_metrics["full_win_steps_median"], 15)
+        self.assertEqual(none_metrics["paired_full_win_count"], 1)
+        self.assertEqual(none_metrics["paired_full_win_steps_mean"], 10)
+        self.assertEqual(comm_metrics["paired_full_win_steps_mean"], 12)
+        self.assertEqual(none_metrics["score_mean"], 15)
+        self.assertEqual(none_metrics["score_iqr"], 10)
+        self.assertEqual(none_metrics["normalized_win_rate"], 2 / 3)
+        self.assertEqual(none_metrics["uniquely_solved_seeds"], "2")
+        self.assertEqual(none_metrics["missed_solvable_seeds"], "3")
+        self.assertEqual(comm_metrics["uniquely_solved_seeds"], "3")
+        self.assertEqual(comm_metrics["missed_solvable_seeds"], "2")
+        self.assertEqual(none_metrics["arrows_per_kill"], 2)
+        self.assertEqual(none_metrics["hit_rate"], 0.5)
+        self.assertEqual(none_metrics["wumpus_kill_rate"], 1)
+        self.assertEqual(none_metrics["coverage"], 0.6)
+        self.assertEqual(none_metrics["move_actions_per_unique_cell"], 4 / 3)
+        self.assertEqual(none_metrics["avg_message_type_cfp"], 1 / 3)
+
+    def test_derived_metrics_zero_denominators_and_seed_validation(self):
+        ep = {
+            col: 0
+            for col in plot_results.EXTENDED_EPISODE_COLS
+            if col not in ("seed", "outcome", "solvable_no_pits")
+        }
+        ep.update(
+            seed=5,
+            outcome="Safe Retreats",
+            solvable_no_pits=False,
+            score=0,
+            steps=10,
+        )
+        rows = [
+            {"mode": "multi", "variant": "none"},
+            {"mode": "multi", "variant": "comm"},
+        ]
+        details = plot_results._derive_episode_metrics(rows, [[ep], [dict(ep)]])
+        for detail in details:
+            self.assertEqual(detail["arrows_per_kill"], "n/a")
+            self.assertEqual(detail["hit_rate"], 0.0)
+            self.assertEqual(detail["normalized_win_rate"], 0.0)
+            self.assertEqual(detail["full_win_steps_mean"], "n/a")
+            self.assertEqual(detail["full_win_steps_median"], "n/a")
+            self.assertEqual(detail["full_win_steps_std"], "n/a")
+            self.assertEqual(detail["paired_full_win_steps_mean"], "n/a")
+            self.assertEqual(detail["paired_full_win_steps_median"], "n/a")
+            self.assertEqual(detail["paired_full_win_steps_std"], "n/a")
+
+        with self.assertRaisesRegex(ValueError, "seeds must be unique"):
+            plot_results._derive_episode_metrics(rows[:1], [[ep, dict(ep)]])
+        with self.assertRaisesRegex(ValueError, "must match across compared runs"):
+            plot_results._derive_episode_metrics(
+                rows,
+                [[ep], [{**ep, "seed": 6}]],
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            summary_path = Path(tmp) / "summary.csv"
+            with summary_path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(
+                    handle,
+                    fieldnames=[
+                        "mode",
+                        "variant",
+                        "episodes",
+                        "uniquely_solved_seeds",
+                        "missed_solvable_seeds",
+                    ],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "mode": "multi",
+                        "variant": "none",
+                        "episodes": 1,
+                        "uniquely_solved_seeds": "",
+                        "missed_solvable_seeds": "5",
+                    }
+                )
+            plot_results._append_metrics_to_summary(summary_path, details)
+            plot_results._write_detailed_metrics(
+                Path(tmp) / "detailed_metrics.csv", details
+            )
+            with summary_path.open(encoding="utf-8", newline="") as handle:
+                summary_fields = csv.DictReader(handle).fieldnames
+            with (Path(tmp) / "detailed_metrics.csv").open(
+                encoding="utf-8", newline=""
+            ) as handle:
+                detailed_fields = csv.DictReader(handle).fieldnames
+            self.assertNotIn("uniquely_solved_seeds", summary_fields)
+            self.assertNotIn("missed_solvable_seeds", summary_fields)
+            self.assertIn("uniquely_solved_seeds", detailed_fields)
+            self.assertIn("missed_solvable_seeds", detailed_fields)
 
     def test_export_schema_metadata_and_aggregation(self):
         data = {
@@ -144,6 +303,8 @@ class EvaluationTests(unittest.TestCase):
                 [r["outcome"] for r in ep_rows],
                 ["Partial Wins", "Safe Retreats", "Deaths", "Timeouts"],
             )
+            self.assertIn("solvable_no_pits", ep_reader.fieldnames)
+            self.assertIn("message_type_cfp", ep_reader.fieldnames)
 
             with summary_path.open(encoding="utf-8", newline="") as f:
                 sum_reader = csv.DictReader(f)
@@ -231,6 +392,18 @@ class EvaluationTests(unittest.TestCase):
                 export_benchmark.export_benchmarks(
                     [("single", "none")], episodes=1, start_seed=-3, output_dir=out
                 )
+
+    def test_export_raises_on_missing_episode_metric(self):
+        result = make_ep(0, "single")
+        del result["shots"]
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(main, "run_episode", return_value=result):
+                with self.assertRaises(KeyError):
+                    export_benchmark.export_benchmarks(
+                        [("single", "none")],
+                        episodes=1,
+                        output_dir=Path(tmp) / "evaluations",
+                    )
 
     def test_export_cli_reports_errors_without_traceback(self):
         unimplemented = next(
@@ -368,9 +541,21 @@ class EvaluationTests(unittest.TestCase):
                     output_dir=eval_dir,
                 )
             paths = plot_results.generate_plots(summary, assets_dir)
-            self.assertEqual(len(paths), 4)
+            self.assertEqual(len(paths), 6)
             for path in paths:
                 self.assertTrue(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertTrue((eval_dir / "detailed_metrics.csv").exists())
+            with summary.open(encoding="utf-8", newline="") as f:
+                summary_fields = csv.DictReader(f).fieldnames
+                self.assertIn("normalized_win_rate", summary_fields)
+                self.assertNotIn("uniquely_solved_seeds", summary_fields)
+                self.assertNotIn("missed_solvable_seeds", summary_fields)
+            with (eval_dir / "detailed_metrics.csv").open(
+                encoding="utf-8", newline=""
+            ) as f:
+                details_fields = csv.DictReader(f).fieldnames
+                self.assertIn("uniquely_solved_seeds", details_fields)
+                self.assertIn("missed_solvable_seeds", details_fields)
 
             standalone = self._write_summary(
                 Path(tmp) / "summary_only.csv",

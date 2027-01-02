@@ -33,6 +33,23 @@ The goal of this project is to extend the classic "Hunt the Wumpus" environment 
    python main.py
    ```
 
+## Benchmark Evaluation
+
+Export per-episode data and aggregate results, then generate comparison plots:
+
+```bash
+python scripts/export_benchmark.py --episodes 1000
+python scripts/plot_results.py
+```
+
+Episode CSVs include raw solvability, death, combat, exploration, and per-message-type
+counters. `move_actions` counts successful `MOVE_FORWARD` position changes; wall bumps
+are excluded. Coverage can exceed 1.0 when agents visit pit cells before dying. The
+reported SD uses population standard deviation (`pstdev`). Plot generation adds
+derived comparisons and paired Full-Win step statistics to `summary.csv`, writes
+`detailed_metrics.csv` with solvable seed sets, and creates the extended metric and
+message-type charts.
+
 ## Authors & Group Members
 
 * **astronerd21**, **MeisterBrowser**, **mojo532**, **Simon-jz**

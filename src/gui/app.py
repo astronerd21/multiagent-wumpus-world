@@ -26,6 +26,7 @@ BENCHMARK_GROUPS = {
         "Safe Retreats",
         "Deaths",
         "Timeouts",
+        "Win / Solvable",
     ],
     "Gold & Efficiency": [
         "Gold Collected",
@@ -45,6 +46,9 @@ BENCHMARK_GROUPS = {
     "Communication": [
         "Total Messages",
         "Avg Messages/Ep",
+        "Belief Msgs/Ep",
+        "Coord Msgs/Ep",
+        "Msgs/Action",
     ],
 }
 
@@ -67,6 +71,7 @@ WORST_CASE_METRICS = {
     "Safe Retreats": ("1000", "(100.0%)"),
     "Deaths": ("1000", "(100.0%)"),
     "Timeouts": ("1000", "(100.0%)"),
+    "Win / Solvable": ("1000/1000", "(100.0%)"),
     "Gold Collected": ("2000/2000", "(100.0%)"),
     "Gold Returned": ("2000/2000", "(100.0%)"),
     "Average Score": ("-4000.00", ""),
@@ -80,6 +85,9 @@ WORST_CASE_METRICS = {
     "Timed-Out Agents": ("4000/4000", "(100.0%)"),
     "Total Messages": ("999999", ""),
     "Avg Messages/Ep": ("999.99", ""),
+    "Belief Msgs/Ep": ("999.99", "(100.0%)"),
+    "Coord Msgs/Ep": ("999.99", "(100.0%)"),
+    "Msgs/Action": ("9.99", ""),
 }
 
 
